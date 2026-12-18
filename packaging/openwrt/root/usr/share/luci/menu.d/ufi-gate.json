@@ -1,0 +1,8 @@
+{
+  "admin/services/ufi-gate": {
+    "title": "UFI-Gate 网闸",
+    "order": 72,
+    "action": { "type": "view", "path": "ufi-gate" },
+    "depends": { "fs": { "/usr/sbin/ufi-gate": "executable" } }
+  }
+}

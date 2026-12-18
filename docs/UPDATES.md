@@ -64,13 +64,14 @@ go run -mod=vendor ./tools/update-sign --generate D:\Desktop\UFI-Gate-update-key
 
 ## GitHub Actions 与附件
 
-新增对应 `docs/releases/vX.Y.Z.md`，更新源码/README 版本，然后打 `vX.Y.Z` 标签触发发布；手动触发也必须填已存在的标签。工作流检出该标签的代码，构建时把标签版本注入二进制和 JS，不再在 detached HEAD 上自动提交回主分支。
+通过 Actions → Publish release 手动触发，由工作流创建新标签。正式版选择 stable，准备 `docs/releases/vX.Y.Z.md` 并填写版本号，工作流会更新 README 和 main.go。预发布选择 openwrt-alpha，使用独立标签且不修改 latest。详见 [OpenWrt 发布说明](OPENWRT.md#开发与一键发布)。
 
-正式构建强制检查签名 Secret，并同时产出：
+两种渠道共用 UFI-TOOLS 的签名 Secret，生成以下附件。
 
 - `UFI-Gate-X.Y.Z-arm32.js`、`UFI-Gate-X.Y.Z-arm64.js`；
 - `UFI-Gate-X.Y.Z-arm32-update.tar.gz`、`UFI-Gate-X.Y.Z-arm64-update.tar.gz`；
 - `update.json`、`update.json.sig`；
+- OpenWrt ARM64 的 APK 和备用离线 tar 包
 - 源码 ZIP、`build-info.json`、`SHA256SUMS`。
 
 `update.json` 的 Ed25519 签名绑定版本、架构、协议、最低版本、文件名、大小和散列值。不能只上传 JS 后宣称支持后台一键更新。缺少签名或附件时，后台显示原因并禁用安装。

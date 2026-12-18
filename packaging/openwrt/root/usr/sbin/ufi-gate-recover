@@ -1,0 +1,22 @@
+#!/bin/sh
+# Works even if the service binary is damaged.
+set -eu
+/etc/init.d/ufi-gate disable || true
+/etc/init.d/ufi-gate stop || true
+# procd stop can return while Go is still saving state and closing the socket.
+for i in $(seq 1 22); do
+    [ -S /etc/ufi-gate/control.sock ] || break
+    sleep 1
+done
+if [ -x /usr/sbin/ufi-gate ] && [ -s /etc/ufi-gate/state.json ] && /usr/sbin/ufi-gate --recover; then
+    echo 'Enforcement disabled in saved settings.'
+else
+    # Keep the fallback independent of service health and safe to repeat.
+    nft -f - <<'NFT'
+add table bridge ufi_gate
+delete table bridge ufi_gate
+add table inet ufi_gate
+delete table inet ufi_gate
+NFT
+fi
+echo 'UFI-Gate stopped. Autostart disabled.'

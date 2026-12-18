@@ -1,0 +1,2 @@
+config ufi_gate 'main'
+    option ap 'wlan0'

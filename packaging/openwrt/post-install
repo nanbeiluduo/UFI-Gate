@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+[ -z "${IPKG_INSTROOT:-}" ] || exit 0
+/etc/init.d/ufi-gate enable
+if /etc/init.d/ufi-gate running >/dev/null 2>&1; then
+    /etc/init.d/ufi-gate restart
+else
+    /etc/init.d/ufi-gate start
+fi
+echo 'UFI-Gate installed. Run /etc/init.d/ufi-gate token for first-time setup.'
