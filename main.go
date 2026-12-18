@@ -148,6 +148,7 @@ type Gate struct {
 	bootToken                                       string
 	bootExpiry                                      int64
 	fw                                              *Firewall
+	wrt                                             wrtRuntime
 	started                                         time.Time
 	rates                                           []RatePoint
 	lastSample                                      time.Time
@@ -203,7 +204,11 @@ func atomicWrite(p string, b []byte) error {
 	return os.Rename(p+".tmp", p)
 }
 func (g *Gate) save() error {
-	b, e := json.MarshalIndent(g.db, "", "  ")
+	state := g.db
+	if openWrt && !g.wrt.trial.IsZero() {
+		state.Config.Enabled = false // a crash must not commit a trial
+	}
+	b, e := json.MarshalIndent(state, "", "  ")
 	if e != nil {
 		return e
 	}
@@ -275,6 +280,9 @@ func loadGate() (*Gate, error) {
 	resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, n, a string) (net.Conn, error) {
 		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "udp", "223.5.5.5:53")
 	}}
+	if openWrt {
+		resolver = net.DefaultResolver
+	}
 	g.httpClient = &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}, DialContext: (&net.Dialer{Timeout: 6 * time.Second, Resolver: resolver}).DialContext}, CheckRedirect: func(r *http.Request, v []*http.Request) error { return http.ErrUseLastResponse }}
 	return g, nil
 }
@@ -700,7 +708,20 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if path == "/admin-api/ready" && r.Method == "GET" {
-		reply(w, 200, map[string]any{"version": currentVersion(), "setup": g.db.Config.AdminHash == ""})
+		reply(w, 200, map[string]any{"version": currentVersion(), "setup": g.db.Config.AdminHash == "", "openwrt": openWrt})
+		return
+	}
+	if openWrt && path == "/admin-api/install/verify" && r.Method == "POST" {
+		var data struct{ Token string }
+		if body(w, r, &data) != nil || !g.validSetupToken(data.Token) {
+			reply(w, 403, map[string]string{"error": "凭证无效或已过期，请在 SSH 终端重新获取"})
+			return
+		}
+		if _, err := g.peerMAC(r); err != nil {
+			fail(w, errors.New("无法识别设备，请直接连接本机 WiFi 或 USB 后重试"))
+			return
+		}
+		reply(w, 200, map[string]bool{"ok": true})
 		return
 	}
 	if path == "/admin-api/setup" && r.Method == "POST" {
@@ -778,7 +799,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 				requests = append(requests, a)
 			}
 			sort.Slice(requests, func(i, j int) bool { return requests[i].Created > requests[j].Created })
-			reply(w, 200, map[string]any{"enabled": g.db.Config.Enabled, "uptime": int(time.Since(g.started).Seconds()), "devices": devices, "requests": requests, "today": today, "month": month, "total": total, "up": up, "down": down, "online": online, "approved": approved, "limited": limited, "blocked": g.blockedPackets, "blackHits": g.blackPackets, "rates": g.rates, "version": currentVersion(), "arch": buildArch()})
+			reply(w, 200, map[string]any{"enabled": g.db.Config.Enabled, "trial": openWrt && g.db.Config.Enabled && !g.wrt.trial.IsZero(), "uptime": int(time.Since(g.started).Seconds()), "devices": devices, "requests": requests, "today": today, "month": month, "total": total, "up": up, "down": down, "online": online, "approved": approved, "limited": limited, "blocked": g.blockedPackets, "blackHits": g.blackPackets, "rates": g.rates, "version": currentVersion(), "arch": buildArch()})
 		case "/admin-api/config":
 			c := g.db.Config
 			c.AdminHash = ""
@@ -844,6 +865,10 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 		if e = validateConfig(v); e != nil {
 			break
 		}
+		if openWrt && (old.LAN != v.LAN || old.Gateway != v.Gateway) {
+			e = errors.New("请在 OpenWrt 网络设置中修改接口后重启 UFI-Gate")
+			break
+		}
 		if !demo && (old.LAN != v.LAN || old.Gateway != v.Gateway) {
 			validation := validateNetwork(inspectNetwork(), v.LAN, v.Gateway)
 			if validation.Status != "valid" {
@@ -882,6 +907,20 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			reply(w, 200, map[string]bool{"ok": true})
 		}
 		return
+	case "/admin-api/confirm-trial":
+		if !openWrt || !g.db.Config.Enabled || !time.Now().Before(g.wrt.trial) {
+			fail(w, errors.New("没有待确认的试运行或已超时"))
+			return
+		}
+		deadline := g.wrt.trial
+		g.wrt.trial = time.Time{}
+		if e = g.save(); e != nil {
+			g.wrt.trial = deadline
+			fail(w, e)
+			return
+		}
+		reply(w, 200, map[string]bool{"ok": true})
+		return
 	case "/admin-api/toggle":
 		var v struct{ Enabled, Confirmed bool }
 		if e = body(w, r, &v); e != nil {
@@ -898,6 +937,9 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			if e = g.networkPreflight(); e != nil {
 				break
 			}
+			if openWrt && !demo && !g.db.Config.Enabled {
+				g.wrt.trial = time.Now().Add(90*time.Second)
+			}
 			g.db.Config.Enabled = true
 			e = g.reconcile()
 			if e != nil {
@@ -906,6 +948,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			g.sample()
+			g.wrt.trial = time.Time{}
 			g.db.Config.Enabled = false
 			e = g.fw.cleanup()
 			g.restoreOffload()
@@ -1393,7 +1436,7 @@ func curlQuote(s string) string {
 func (g *Gate) sendMail(p Push, text, allow, deny string) error {
 	// UFI ships curl with TLS and SMTP support; keep secrets in a 0600 file, never in argv.
 	curl := "/data/data/com.minikano.f50_sms/files/curl"
-	if demo {
+	if demo || openWrt {
 		var e error
 		curl, e = exec.LookPath("curl")
 		if e != nil {
@@ -1417,7 +1460,7 @@ func (g *Gate) sendMail(p Push, text, allow, deny string) error {
 		scheme = "smtps"
 	}
 	cfg := "url = " + curlQuote(scheme+"://"+p.SMTPHost+":"+strconv.Itoa(p.SMTPPort)) + "\nssl-reqd\nuser = " + curlQuote(p.SMTPUser+":"+p.SMTPPassword) + "\nmail-from = " + curlQuote(p.SMTPFrom) + "\nmail-rcpt = " + curlQuote(p.SMTPTo) + "\nupload-file = " + curlQuote(filepath.Join(temp, "body")) + "\nmax-time = 20\nsilent\nshow-error\n"
-	if !demo {
+	if !demo && !openWrt {
 		cfg += "capath = \"/system/etc/security/cacerts\"\n"
 	}
 	if e = os.WriteFile(filepath.Join(temp, "curl.conf"), []byte(cfg), 0600); e != nil {
@@ -1428,7 +1471,12 @@ func (g *Gate) sendMail(p Push, text, allow, deny string) error {
 }
 func (g *Gate) diagnostics() map[string]any {
 	checks := map[string]any{"root": os.Geteuid() == 0, "demo": demo, "lan": g.db.Config.LAN, "gateway": g.db.Config.Gateway, "ipv6": "启用时阻断热点 IPv6，防止绕过", "hardware": "Android 标准 offload 自动关闭；厂商专有加速须现场检测", "domainFiltering": "基于 DNS 与已解析 IPv4；HTTPS 无法无证书警告重定向，加密 DNS/VPN/CDN 存在限制"}
-	for _, bin := range []string{"iptables", "ip6tables", "ip", "settings"} {
+	bins := []string{"iptables", "ip6tables", "ip", "settings"}
+	if openWrt {
+		bins = []string{"nft", "ip", "ubus", "uci"}
+		checks["hardware"] = "OpenWrt · 启用认证前请关闭软硬件流量分载"
+	}
+	for _, bin := range bins {
 		_, e := exec.LookPath(bin)
 		checks[bin] = e == nil
 	}
@@ -1445,7 +1493,7 @@ func (g *Gate) diagnostics() map[string]any {
 	return checks
 }
 func (g *Gate) restoreOffload() {
-	if demo {
+	if demo || openWrt {
 		return
 	}
 	if g.db.Config.OffloadOriginal != "" {
@@ -1487,6 +1535,9 @@ func staticFile(w http.ResponseWriter, r *http.Request, name string) {
 	if e != nil {
 		http.Error(w, "资源不存在", 404)
 		return
+	}
+	if openWrt && name == "admin.html" {
+		b = []byte(strings.Replace(string(b), "<html ", "<html data-platform=\"openwrt\" ", 1))
 	}
 	if strings.HasSuffix(name, ".css") {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
@@ -1535,6 +1586,9 @@ func (g *Gate) portalHandler() http.Handler {
 		}
 	})
 	return g.middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if openWrt && r.URL.Path != "/default-logo.png" && r.URL.Path != "/site-logo" && g.redirectSetup(w, r) {
+			return
+		}
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
@@ -1564,8 +1618,14 @@ func (g *Gate) adminHandler() http.Handler {
 	m.HandleFunc("/default-logo.png", defaultLogo)
 	m.HandleFunc("/api/admin-access/", g.portalAdminAPI)
 	m.HandleFunc("/admin-api/", g.adminAPI)
+	if openWrt {
+		g.installRoutes(m)
+	}
 	m.HandleFunc("/approve", g.approvalPage)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if openWrt && r.URL.Path == "/" && g.redirectSetup(w, r) {
+			return
+		}
 		if r.URL.Path == "/portal-designer.js" || r.URL.Path == "/portal-theme.js" || r.URL.Path == "/portal-theme.css" {
 			staticFile(w, r, r.URL.Path[1:])
 		} else if r.URL.Path == "/style.css" {
@@ -1605,7 +1665,7 @@ func executeCommand(bin string, args ...string) (string, error) {
 }
 
 func main() {
-	flag.StringVar(&dir, "dir", "/data/ufi-gate", "状态目录")
+	flag.StringVar(&dir, "dir", defaultDir, "状态目录")
 	flag.BoolVar(&demo, "demo", false, "仅用于本机演示，不操作防火墙")
 	recoverFlag := flag.Bool("recover", false, "清除本插件防火墙规则")
 	cleanupOnly := flag.Bool("cleanup-rules", false, "仅清除规则，用于 supervisor 崩溃恢复")
@@ -1615,8 +1675,8 @@ func main() {
 		return
 	}
 	os.MkdirAll(dir, 0700)
-	if *resetAdmin {
-		if e := requestAdminReset(); e != nil {
+	if *resetAdmin || (openWrt && *setup) {
+		if e := requestAdminReset(openWrt && *setup); e != nil {
 			log.Fatal(e)
 		}
 		return
@@ -1671,6 +1731,12 @@ func main() {
 		g.db.Config.Verified = true
 	}
 	bind := "0.0.0.0"
+	if openWrt && !demo {
+		if err := g.wrtInit(); err != nil {
+			log.Fatal(err)
+		}
+		bind = g.db.Config.Gateway
+	}
 	if demo {
 		bind = "127.0.0.1"
 	}
@@ -1714,6 +1780,9 @@ func main() {
 	go aserver.Serve(&adminListener{Listener: admin, gate: g})
 	go g.serveDNS(udp, tcp)
 	g.mu.Lock()
+	if openWrt && !demo {
+		g.wrtRefreshSetup()
+	}
 	if g.db.Config.Enabled {
 		if e = g.networkPreflight(); e == nil {
 			e = g.reconcile()
@@ -1740,7 +1809,7 @@ func main() {
 	g.mu.Unlock()
 	go g.loop()
 	go g.notificationLoop()
-	if !demo {
+	if !demo && !openWrt {
 		go g.watchHost()
 	}
 	signals := make(chan os.Signal, 1)

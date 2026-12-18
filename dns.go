@@ -143,7 +143,11 @@ func answerIPs(b []byte) (map[string]int64, error) {
 	return ips, nil
 }
 func upstreamDNS(q []byte) ([]byte, error) {
-	for _, server := range []string{"223.5.5.5:53", "119.29.29.29:53"} {
+	servers := []string{"223.5.5.5:53", "119.29.29.29:53"}
+	if openWrt {
+		servers = []string{"127.0.0.1:53"}
+	}
+	for _, server := range servers {
 		c, e := net.DialTimeout("udp4", server, 2*time.Second)
 		if e != nil {
 			continue

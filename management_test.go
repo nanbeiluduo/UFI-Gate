@@ -30,6 +30,9 @@ func TestAdminResetPreservesNetworkAndReinitializes(t *testing.T) {
 		commands = append(commands, bin+" "+strings.Join(args, " "))
 		return "", nil
 	}
+	if openWrt {
+		mockWrtAdmin(t, g, &commands)
+	}
 	token, err := g.resetAdmin()
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +48,11 @@ func TestAdminResetPreservesNetworkAndReinitializes(t *testing.T) {
 			t.Fatal("reset touched network forwarding: " + cmd)
 		}
 	}
-	if !strings.Contains(strings.Join(commands, "\n"), "--dport 8081 -j ACCEPT") {
+	expected := "--dport 8081 -j ACCEPT"
+	if openWrt {
+		expected = "tcp dport 8081 return"
+	}
+	if !strings.Contains(strings.Join(commands, "\n"), expected) {
 		t.Fatal("setup port not opened")
 	}
 	reloaded, err := loadGate()
@@ -194,6 +201,9 @@ func TestIndependentRateLimit(t *testing.T) {
 }
 
 func TestManagementFirewallAndRateRules(t *testing.T) {
+	if openWrt {
+		t.Skip("iptables-specific assertions; OpenWrt runs TestWrtRules")
+	}
 	g := testGate(t)
 	demo = false
 	g.db.Config.Enabled = true

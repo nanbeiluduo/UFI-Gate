@@ -17,6 +17,10 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 官网与在线演示：<https://nanbeiluduo.github.io/UFI-Gate/> 。可以在浏览器里试用认证门户和管理后台，无需设备。
 
+## OpenWrt 测试版
+
+中兴随身 WiFi 定制 OpenWrt 25.12.5（aarch64_generic）可试用独立的 UFI-Gate 0.0.1 Alpha。APK 已包含 LuCI 入口。请先准备 USB 恢复通道，阅读 [OpenWrt 安装、首次设置和测试说明](docs/OPENWRT.md)。预发布版本请在 [全部 Releases](https://github.com/nanbeiluduo/UFI-Gate/releases) 中查找。
+
 ## 下载与安装
 
 ### 安装包架构选择

@@ -52,6 +52,9 @@ func (g *Gate) refreshAdminAccess() error {
 	if demo || !g.db.Config.Enabled || !g.fw.installed {
 		return nil
 	}
+	if openWrt {
+		return g.wrtReconcile()
+	}
 	next := 1 - g.fw.inputSide
 	chain := "UFIG_IA"
 	if next == 1 {
@@ -191,7 +194,8 @@ func (g *Gate) startControl() (net.Listener, error) {
 			reply(w, 200, VersionInfo{Version: currentVersion(), Arch: buildArch(), Protocol: updateProtocol})
 			return
 		}
-		if r.Method != "POST" || r.URL.Path != "/reset-admin" {
+		pendingOnly := openWrt && r.URL.Path == "/renew-setup"
+		if r.Method != "POST" || (!pendingOnly && r.URL.Path != "/reset-admin") {
 			http.NotFound(w, r)
 			return
 		}
@@ -205,6 +209,21 @@ func (g *Gate) startControl() (net.Listener, error) {
 			reply(w, 503, map[string]string{"error": "网络配置维护中，请稍后重试"})
 			return
 		}
+		if pendingOnly {
+			if !g.ready || g.db.Config.AdminHash != "" {
+				reply(w, 409, map[string]string{"error": "服务未就绪或已完成初始化"})
+				return
+			}
+			token := random(24)
+			if err := atomicWrite(filepath.Join(dir, "setup.token"), []byte(token)); err != nil {
+				reply(w, 500, map[string]string{"error": err.Error()})
+				return
+			}
+			g.bootToken, g.bootExpiry = token, time.Now().Add(20*time.Minute).Unix()
+			g.recoveries = nil
+			reply(w, 200, map[string]string{"token": token})
+			return
+		}
 		token, err := g.resetAdmin()
 		if err != nil {
 			reply(w, 500, map[string]string{"error": err.Error()})
@@ -216,13 +235,17 @@ func (g *Gate) startControl() (net.Listener, error) {
 	return l, nil
 }
 
-func requestAdminReset() error {
+func requestAdminReset(pendingOnly bool) error {
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(dir, "control.sock"))
 	}}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 25 * time.Second}
-	r, err := client.Post("http://local/reset-admin", "application/json", nil)
+	url := "http://local/reset-admin"
+	if pendingOnly {
+		url = "http://local/renew-setup"
+	}
+	r, err := client.Post(url, "application/json", nil)
 	if err != nil {
 		return fmt.Errorf("无法连接运行中的服务，请先启动服务后重试: %w", err)
 	}
@@ -233,6 +256,10 @@ func requestAdminReset() error {
 	}
 	if r.StatusCode != 200 {
 		return errors.New(v.Error)
+	}
+	if pendingOnly {
+		fmt.Println(v.Token)
+		return nil
 	}
 	fmt.Println("管理员信息已清除，已获准联网的设备继续正常使用。\n初始化凭证（20 分钟有效）：" + v.Token + "\n请使用连接此热点的设备访问后台，凭此凭证重新初始化。")
 	return nil

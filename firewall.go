@@ -28,6 +28,9 @@ func (g *Gate) networkPreflight() error {
 	if demo {
 		return nil
 	}
+	if openWrt {
+		return g.wrtPreflight()
+	}
 	if err := g.fw.preflight(g.db.Config.LAN); err != nil {
 		return err
 	}
@@ -166,6 +169,9 @@ func (g *Gate) reconcile() (result error) {
 	}
 	if g.ctx.Err() != nil {
 		return errors.New("服务正在停止")
+	}
+	if openWrt {
+		return g.wrtReconcile()
 	}
 	defer func() {
 		if result != nil {
@@ -411,6 +417,9 @@ func (f *Firewall) cleanup() error {
 	if demo {
 		return nil
 	}
+	if openWrt {
+		return f.wrtCleanup()
+	}
 	var failures []string
 	// Enumerate only our jumps; interface name may have changed since last boot.
 	for _, table := range []string{"filter", "nat", "mangle"} {
@@ -473,11 +482,39 @@ func (f *Firewall) cleanup() error {
 	}
 	return nil
 }
+func iptablesCounters(out string) map[string]uint64 {
+	counts := map[string]uint64{}
+	for _, line := range strings.Split(out, "\n") {
+		idx := strings.Index(line, "ug:")
+		if idx < 0 {
+			continue
+		}
+		tag := strings.TrimSpace(strings.Split(line[idx:], "*/")[0])
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		n, e := strconv.ParseUint(fields[1], 10, 64)
+		if e != nil {
+			continue
+		}
+		counts[tag] = n
+	}
+	return counts
+}
 func (g *Gate) sample() bool {
 	if demo || !g.fw.installed {
 		return false
 	}
-	out, e := realRun("iptables", "-w", "3", "-t", "mangle", "-L", "UFIG_C", "-n", "-v", "-x")
+	var counts map[string]uint64
+	var e error
+	if openWrt {
+		counts, e = g.wrtCounters()
+	} else {
+		var out string
+		out, e = realRun("iptables", "-w", "3", "-t", "mangle", "-L", "UFIG_C", "-n", "-v", "-x")
+		counts = iptablesCounters(out)
+	}
 	if e != nil {
 		g.event("error", "流量计数器读取失败")
 		return false
@@ -493,20 +530,7 @@ func (g *Gate) sample() bool {
 	}
 	var allUp, allDown float64
 	changed := false
-	for _, line := range strings.Split(out, "\n") {
-		idx := strings.Index(line, "ug:")
-		if idx < 0 {
-			continue
-		}
-		tag := strings.TrimSpace(strings.Split(line[idx:], "*/")[0])
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		n, e := strconv.ParseUint(fields[1], 10, 64)
-		if e != nil {
-			continue
-		}
+	for tag, n := range counts {
 		p := strings.Split(tag, ":")
 		if len(p) != 8 {
 			continue
@@ -547,7 +571,9 @@ func (g *Gate) sample() bool {
 	if len(g.rates) > 60 {
 		g.rates = g.rates[len(g.rates)-60:]
 	}
-	g.sampleBlocks()
+	if !openWrt {
+		g.sampleBlocks()
+	}
 	return changed
 }
 func (g *Gate) sampleBlocks() {
@@ -602,7 +628,11 @@ func (g *Gate) discover() bool {
 	}
 	seen := map[string]string{}
 	changed := false
-	for _, p := range []string{"/data/misc/dhcp/dnsmasq.leases", "/data/misc/wifi/dnsmasq.leases", "/data/vendor/dhcp/dnsmasq.leases", "/data/misc/wifi/softapd.leases"} {
+	leases := []string{"/data/misc/dhcp/dnsmasq.leases", "/data/misc/wifi/dnsmasq.leases", "/data/vendor/dhcp/dnsmasq.leases", "/data/misc/wifi/softapd.leases"}
+	if openWrt {
+		leases = []string{"/tmp/dhcp.leases"}
+	}
+	for _, p := range leases {
 		if b, err := os.ReadFile(p); err == nil && len(b) < 256*1024 {
 			for _, line := range strings.Split(string(b), "\n") {
 				f := strings.Fields(line)
@@ -659,8 +689,11 @@ func (g *Gate) loop() {
 		}
 		g.mu.Lock()
 		g.cleanupEphemeral()
-		changed := g.discover()
-		changed = g.sample() || changed
+		changed := g.sample()
+		changed = g.discover() || changed
+		if openWrt && !demo {
+			g.wrtRefreshSetup()
+		}
 		for _, d := range g.db.Devices {
 			g.roll(d)
 		}
@@ -696,7 +729,9 @@ func (g *Gate) loop() {
 					g.restoreOffload()
 				}
 			}
-			if !demo {
+			if openWrt && !demo {
+				g.wrtHealth()
+			} else if !demo {
 				for _, h := range [][]string{{"-C", "FORWARD", "-i", g.db.Config.LAN, "-j", "UFIG_F"}, {"-C", "FORWARD", "-o", g.db.Config.LAN, "-j", "UFIG_F"}, {"-C", "INPUT", "-i", g.db.Config.LAN, "-j", "UFIG_I"}} {
 					if e := g.fw.ip("filter", h...); e != nil {
 						g.event("error", "检测到规则丢失，停用服务，请检查其他插件冲突")
@@ -708,7 +743,10 @@ func (g *Gate) loop() {
 				}
 			}
 		}
-		g.save()
+		if !openWrt || time.Since(g.wrt.saved) >= time.Minute {
+			g.save()
+			g.wrt.saved = time.Now()
+		}
 		g.mu.Unlock()
 	}
 }

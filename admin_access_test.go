@@ -39,7 +39,11 @@ func TestAdminConnectionAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := client.Get(server.URL + "/")
+	path := "/"
+	if openWrt {
+		path = "/install"
+	}
+	resp, err := client.Get(server.URL + path)
 	if err != nil {
 		t.Fatal(err)
 	}

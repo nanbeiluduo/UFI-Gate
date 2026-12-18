@@ -360,6 +360,10 @@ func (g *Gate) updateAPI(w http.ResponseWriter, r *http.Request) bool {
 	if !strings.HasPrefix(r.URL.Path, "/admin-api/update") {
 		return false
 	}
+	if openWrt {
+		reply(w, 409, map[string]string{"error": "OpenWrt 版请通过软件包升级"})
+		return true
+	}
 	if r.Method == "GET" && r.URL.Path == "/admin-api/update" {
 		reply(w, 200, map[string]any{"current": currentVersion(), "arch": buildArch(), "release": g.release, "checking": g.updateChecking, "status": readUpdateStatus(), "autoCheck": g.db.Config.AutoUpdateCheck, "signatureReady": updatePublicKey != ""})
 		return true

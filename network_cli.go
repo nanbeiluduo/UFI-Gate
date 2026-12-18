@@ -26,7 +26,9 @@ func networkCLIFlags() func() bool {
 			return false
 		}
 		var e error
-		if os.Geteuid() != 0 || demo {
+		if openWrt && !*inspect {
+			e = errors.New("OpenWrt 请使用系统网络配置")
+		} else if os.Geteuid() != 0 || demo {
 			e = errors.New("网络维护命令需要设备 Root，演示模式不可执行")
 		} else if *inspect {
 			json.NewEncoder(os.Stdout).Encode(networkReport(*hint, *lan, *gateway))

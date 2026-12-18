@@ -203,7 +203,7 @@ func (g *Gate) notificationLoop() {
 		}
 		g.mu.Lock()
 		now := time.Now().Unix()
-		if g.db.Config.AutoUpdateCheck && !g.updateChecking && now-g.release.Checked >= 86400 {
+		if !openWrt && g.db.Config.AutoUpdateCheck && !g.updateChecking && now-g.release.Checked >= 86400 {
 			_ = g.beginReleaseCheck()
 		}
 		s := readUpdateStatus()

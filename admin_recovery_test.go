@@ -113,11 +113,20 @@ func TestPortalAdminLoginPreservesNetworkAndProtectsBackends(t *testing.T) {
 		commands = append(commands, strings.Join(args, " "))
 		return "", nil
 	}
+	if openWrt {
+		mockWrtAdmin(t, g, &commands)
+	}
 	w = recoveryCall(g, "login", d.IP, map[string]string{"Username": "admin", "Password": "AdminPass123"})
 	if w.Code != 200 || !g.adminAddressAllowed(r.RemoteAddr) || !reflect.DeepEqual(before, *d) {
 		t.Fatal("login changed network state or failed", w.Body.String())
 	}
 	joined := strings.Join(commands, "\n")
+	if openWrt {
+		if !strings.Contains(joined, "ether saddr "+d.MAC+" return") || !strings.Contains(joined, "counter drop") {
+			t.Fatal(joined)
+		}
+		return
+	}
 	if !strings.Contains(joined, "--mac-source "+d.MAC+" -j ACCEPT") || strings.Contains(joined, "UFIG_F") || strings.Contains(joined, "UFIG_N") {
 		t.Fatal("incorrect backend firewall update", joined)
 	}

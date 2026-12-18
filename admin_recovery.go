@@ -72,13 +72,18 @@ func (g *Gate) prepareRecovery(w http.ResponseWriter, r *http.Request, mode, use
 }
 
 // Called while g.mu is held. The setup token remains valid until commit.
+func (g *Gate) validSetupToken(token string) bool {
+	return g.db.Config.AdminHash == "" && g.bootToken != "" && time.Now().Unix() <= g.bootExpiry &&
+		subtle.ConstantTimeCompare([]byte(token), []byte(g.bootToken)) == 1
+}
+
 func (g *Gate) prepareAdminSetup(w http.ResponseWriter, r *http.Request) {
 	var v struct{ Username, Password, Token string }
 	if err := body(w, r, &v); err != nil {
 		fail(w, err)
 		return
 	}
-	if g.db.Config.AdminHash != "" || g.bootToken == "" || time.Now().Unix() > g.bootExpiry || subtle.ConstantTimeCompare([]byte(v.Token), []byte(g.bootToken)) != 1 {
+	if !g.validSetupToken(v.Token) {
 		reply(w, 403, map[string]string{"error": "初始化凭证无效或已过期，请在插件中重新生成"})
 		return
 	}
@@ -180,6 +185,9 @@ func (g *Gate) portalAdminAPI(w http.ResponseWriter, r *http.Request) {
 			g.bootToken = ""
 			g.bootExpiry = 0
 			_ = os.Remove(filepath.Join(dir, "setup.token"))
+			if openWrt && !demo {
+				g.wrtRefreshSetup()
+			}
 		}
 		if p.Mode == "setup" || p.Mode == "reset" {
 			g.sessions = map[string]Session{}

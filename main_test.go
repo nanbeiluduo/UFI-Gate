@@ -310,6 +310,7 @@ func TestDNSMalformedAndSuffixBoundaries(t *testing.T) {
 }
 func TestHTTPRedirectAndBlackWarning(t *testing.T) {
 	g := testGate(t)
+	g.db.Config.AdminHash = "already-configured"
 	g.db.Config.Black = []string{"*.blocked.example"}
 	r := httptest.NewRequest("GET", "http://a.blocked.example/path", nil)
 	w := httptest.NewRecorder()
@@ -357,6 +358,9 @@ func TestValidationRejectsShellAndUnsafePush(t *testing.T) {
 	}
 }
 func TestFirewallPoliciesAndScopedCleanup(t *testing.T) {
+	if openWrt {
+		t.Skip("iptables-specific assertions; OpenWrt runs TestWrtRules")
+	}
 	g := testGate(t)
 	demo = false
 	g.db.Config.LAN = "wlan0"
@@ -416,6 +420,9 @@ func TestFirewallPoliciesAndScopedCleanup(t *testing.T) {
 	}
 }
 func TestCounterSnapshotsDoNotDoubleCount(t *testing.T) {
+	if openWrt {
+		t.Skip("iptables-specific input; OpenWrt runs TestWrtCounters")
+	}
 	g := testGate(t)
 	demo = false
 	g.fw.installed = true
@@ -439,5 +446,16 @@ func TestCounterSnapshotsDoNotDoubleCount(t *testing.T) {
 	g.sample()
 	if d.Up != 1500 {
 		t.Fatal("incremental counter lost")
+	}
+}
+
+func mockWrtAdmin(t *testing.T, g *Gate, commands *[]string) {
+	t.Helper()
+	g.wrt.ap = "wlan0"
+	old := nftApply
+	t.Cleanup(func() { nftApply = old })
+	nftApply = func(batch string) error {
+		*commands = append(*commands, batch)
+		return nil
 	}
 }
