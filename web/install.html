@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>首次设置 · UFI-Gate</title>
+<link rel="icon" href="/site-logo">
+<link rel="stylesheet" href="/install.css">
+<script defer src="/install.js"></script>
+</head>
+<body>
+<main>
+  <header><img src="/site-logo" alt="" width="38" height="38"><strong>UFI-Gate</strong><span>OpenWrt</span></header>
+  <article>
+    <ol aria-label="设置进度">
+      <li aria-current="step">验证设备</li><li>创建账号</li><li>保存密钥</li>
+    </ol>
+    <form id="verify">
+      <h1 tabindex="-1">设置你的网闸</h1>
+      <p>请在可信网络中操作。输入安装时显示的初始化凭证，验证你有权管理这台设备。</p>
+      <label>初始化凭证<input name="token" type="password" autocomplete="off" required maxlength="128" spellcheck="false" placeholder="粘贴安装终端显示的凭证"></label>
+      <details><summary>找不到凭证？</summary>
+        <p>在 OpenWrt 的 SSH 终端执行以下命令。凭证有效期为 20 分钟，请勿转发。</p>
+        <code>/etc/init.d/ufi-gate token</code>
+      </details>
+      <button>验证并继续</button>
+    </form>
+    <form id="account" hidden>
+      <h1 tabindex="-1">创建管理员账号</h1>
+      <p>只用于管理后台。访客的上网账号稍后可以单独添加。</p>
+      <label>管理员账号<input name="username" required maxlength="64" autocomplete="username" placeholder="输入账号名称"></label>
+      <label>密码<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="至少 8 位，包含字母和数字"></label>
+      <label>确认密码<input name="repeat" type="password" required autocomplete="new-password" placeholder="再次输入密码"></label>
+      <button>生成恢复密钥</button>
+      <button class="link" type="button" id="back">返回验证</button>
+    </form>
+    <section id="key" hidden>
+      <h1 tabindex="-1">保存恢复密钥</h1>
+      <p>忘记密码时，用这个文件恢复管理权限。请在 10 分钟内下载并妥善保存，切勿发送给他人。</p>
+      <button class="outline" id="download">下载 TXT 密钥</button>
+      <label class="check"><input type="checkbox" id="saved" disabled>我已确认文件可以打开，并已安全保存</label>
+      <button id="finish" disabled>完成并进入后台</button>
+      <button class="link" id="restart">重新开始</button>
+    </section>
+    <p id="error" role="alert"></p>
+  </article>
+  <footer><span id="host"></span><span>首次设置 · 认证默认关闭</span></footer>
+</main>
+</body>
+</html>
