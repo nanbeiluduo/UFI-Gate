@@ -1,48 +1,27 @@
 name: Publish release
 
 on:
-  # 只通过网页手动触发：填版本号，workflow 自己打 tag、push tag、再发版。
-  # 不再监听 push.tags，避免本 workflow push tag 后又把自己触发一次。
   workflow_dispatch:
     inputs:
-      channel:
-        description: '默认发布 OpenWrt 预览版，不改变现有正式版 latest'
-        type: choice
-        options: [openwrt-alpha, stable]
-        default: openwrt-alpha
-      openwrt_version:
-        description: 'OpenWrt Alpha 版本 X.Y.Z'
-        type: string
-        default: '0.0.1'
-        required: true
       version:
-        description: 'UFI-TOOLS 正式发版必填，预览版自动沿用 main.go 版本'
-        required: false
+        description: '正式版版本号，例如 v2.0.0'
+        required: true
         type: string
-      branch:
-        description: '从哪个分支切版（默认 main）'
-        required: false
-        type: string
-        default: main
 
 permissions:
-  contents: write # 用于 push tag 和创建 release
+  contents: write
 
 concurrency:
-  group: release-${{ inputs.branch }}
+  group: ufi-gate-release
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    env:
-      WRT_VERSION: ${{ inputs.openwrt_version }}
-      CHANNEL: ${{ inputs.channel }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.branch || 'main' }}
           fetch-depth: 0
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -54,31 +33,29 @@ jobs:
         id: ver
         env:
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_BRANCH: ${{ inputs.branch || 'main' }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          raw="$INPUT_VERSION"
-          [[ "$WRT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          if [[ "$CHANNEL" == openwrt-alpha ]]; then
-            raw=$(sed -n 's/^const version = "\([^"]*\)".*/\1/p' main.go)
-          fi
-          version="$(echo "$raw" | sed -E 's/^[vV]//')"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::版本号必须是 X.Y.Z，got '$raw'"
-            exit 1
-          fi
+          [[ "$GITHUB_REF_TYPE" == branch ]]
+          version="${INPUT_VERSION#v}"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::请输入 vX.Y.Z"; exit 1; }
           tag="v$version"
-          if [[ "$CHANNEL" == openwrt-alpha ]]; then
-            tag="openwrt-v$WRT_VERSION-alpha"
-          fi
+          test -s "docs/releases/$tag.md" || { echo "::error::缺少 docs/releases/$tag.md"; exit 1; }
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          python3 -c 'import sys; v=lambda s:tuple(map(int,s.removeprefix("v").split("."))); assert v(sys.argv[1])>v(sys.argv[2]),"Version must be newer than latest"' "$tag" "$previous"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ ! -f "docs/releases/${tag}.md" ]]; then
-            echo "::error::缺少发布说明 docs/releases/${tag}.md，请先补上再发版"
-            exit 1
-          fi
-          echo "Releasing $tag from branch $INPUT_BRANCH"
+          python3 scripts/update_readme.py "$version"
+          sed -i -E 's/^const version = "[^"]*"/const version = "'"$version"'"/' main.go
+
+      - name: Check signing key continuity with 1.2.3
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          actual=$(go run -mod=vendor ./tools/update-sign --public)
+          expected=$(python3 -c "from scripts.verify_release import LEGACY_KEY; print(LEGACY_KEY)")
+          test "$actual" = "$expected" || { echo "::error::UPDATE_SIGNING_KEY does not match ARM v1.2.3"; exit 1; }
 
       - name: Fail early if tag or release already exists
         env:
@@ -94,6 +71,17 @@ jobs:
             echo "::error::Release $TAG 已经存在，拒绝重复发布"
             exit 1
           fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build embedded HeroUI workspace
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
 
       - name: Tests and checks
         run: |
@@ -118,6 +106,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           python3 build.py --out dist --version "$RELEASE_VERSION" --require-signature
+          unset UPDATE_SIGNING_KEY
           node --check "dist/UFI-Gate-${{ steps.ver.outputs.version }}-arm32.js"
           node --check "dist/UFI-Gate-${{ steps.ver.outputs.version }}-arm64.js"
           node tests/installer-test.cjs dist
@@ -134,14 +123,22 @@ jobs:
           node tests/management-ui-test.cjs
           node tests/remote-approval-ui-test.cjs
           node tests/network-ui-test.cjs
+          node tests/recovery-ui-test.cjs
+          node tests/workspace-ui-test.cjs
+          plugin=$(python3 -c 'import json; print(next(b["plugin"] for b in json.load(open("dist/build-info.json"))["builds"] if b["arch"]=="arm64"))')
+          PLUGIN_PATH="$PWD/dist/$plugin" node tests/ui-test.cjs
 
       - name: Build OpenWrt, verify installation and render both download commands
         env:
           RELEASE_VERSION: ${{ steps.ver.outputs.version }}
           TAG: ${{ steps.ver.outputs.tag }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          bash scripts/openwrt-ci.sh "$WRT_VERSION"
-          python3 scripts/release_notes.py --repo "$GITHUB_REPOSITORY" --tag "$TAG" --android "$RELEASE_VERSION" --wrt "$WRT_VERSION" --notes "docs/releases/$TAG.md"
+          bash scripts/openwrt-ci.sh "$RELEASE_VERSION"
+          unset UPDATE_SIGNING_KEY
+          python3 scripts/release_notes.py --repo "$GITHUB_REPOSITORY" --tag "$TAG" --android "$RELEASE_VERSION" --wrt "$RELEASE_VERSION" --notes "docs/releases/$TAG.md"
+
+          python3 scripts/verify_release.py --production
 
       - name: Execute ARM32 and ARM64 tests under QEMU
         run: |
@@ -154,26 +151,16 @@ jobs:
           qemu-arm dist/ufi-gate-arm32 -h
           qemu-aarch64 dist/ufi-gate-arm64 -h
 
-      - name: Update README and version constant for release
-        if: inputs.channel == 'stable'
-        env:
-          RELEASE_VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          python3 scripts/update_readme.py "$RELEASE_VERSION"
-          sed -i 's|const version = "[^"]*"|const version = "'"$RELEASE_VERSION"'"|' main.go
-          git diff --stat README.md main.go || true
-
       - name: Commit and push README back to branch
-        if: inputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_BRANCH: ${{ inputs.branch }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md main.go
+          git add README.md main.go web/ui
           branch="$RELEASE_BRANCH"
           if git diff --cached --quiet; then
             echo "README and version already up to date"
@@ -219,18 +206,6 @@ jobs:
             dist/update.json dist/update.json.sig \
             dist/build-info.json \
             dist/openwrt/*.apk dist/openwrt/*.tar.gz \
+            dist/openwrt/update-openwrt.json dist/openwrt/update-openwrt.json.sig \
             dist/SHA256SUMS
-          if [[ "$CHANNEL" == openwrt-alpha ]]; then
-            gh release edit "$tag" --draft=false --prerelease --latest=false
-            exit 0
-          fi
-          # 发布维护版旧 tag 时不能把 latest 往回拉。
-          previous=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)
-          latest=$(python3 - "$version" "$previous" <<'PY'
-          import re, sys
-          parse = lambda v: tuple(map(int, v.lstrip('v').split('.')))
-          old = sys.argv[2]
-          print('true' if not re.fullmatch(r'v?\d+\.\d+\.\d+', old) or parse(sys.argv[1]) > parse(old) else 'false')
-          PY
-          )
-          gh release edit "$tag" --draft=false --latest="$latest"
+          gh release edit "$tag" --draft=false --latest

@@ -19,6 +19,17 @@ jobs:
         with:
           go-version: '1.24.2'
           cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build embedded HeroUI workspace
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+
       - name: Tests and race detector
         run: go test -mod=vendor -race ./...
       - name: Static checks
@@ -47,6 +58,8 @@ jobs:
         run: |
           # Ephemeral CI signing key. Production releases use the repository secret.
           export UPDATE_SIGNING_KEY=$(python3 -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())")
+          echo "::add-mask::$UPDATE_SIGNING_KEY"
+          echo "UPDATE_SIGNING_KEY=$UPDATE_SIGNING_KEY" >> "$GITHUB_ENV"
           python3 build.py --out dist --require-signature
           for f in dist/UFI-Gate-*-arm32.js dist/UFI-Gate-*-arm64.js; do node --check "$f"; done
           node tests/installer-test.cjs dist
@@ -63,12 +76,16 @@ jobs:
           node tests/remote-approval-ui-test.cjs
           node tests/network-ui-test.cjs
           node tests/recovery-ui-test.cjs
+          node tests/workspace-ui-test.cjs
+          plugin=$(python3 -c 'import json; print(next(b["plugin"] for b in json.load(open("dist/build-info.json"))["builds"] if b["arch"]=="arm64"))')
+          PLUGIN_PATH="$PWD/dist/$plugin" node tests/ui-test.cjs
 
-      - name: Build and test OpenWrt Alpha
+      - name: Build and test OpenWrt
         run: |
-          bash scripts/openwrt-ci.sh 0.0.1
           android=$(python3 -c 'import json; print(json.load(open("dist/build-info.json"))["version"])')
-          python3 scripts/release_notes.py --repo "$GITHUB_REPOSITORY" --tag openwrt-v0.0.1-alpha --android "$android" --wrt 0.0.1 --notes docs/releases/openwrt-v0.0.1-alpha.md
+          bash scripts/openwrt-ci.sh "$android"
+          python3 scripts/release_notes.py --repo "$GITHUB_REPOSITORY" --tag "v$android" --android "$android" --wrt "$android" --notes "docs/releases/v$android.md"
+          python3 scripts/verify_release.py
           grep -F 'https://gh-proxy.com/https://github.com/' dist/release.md >/dev/null
 
       - name: Execute ARM32 and ARM64 tests under QEMU
