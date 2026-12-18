@@ -26,7 +26,8 @@ func TestVersionDowngradeAndRepair(t *testing.T) {
 		}
 	}
 }
-func signedFixture(t *testing.T) ([]byte, []byte, string) {
+func signedFixture(t *testing.T) ([]byte, []byte, string) { return signedPlatformFixture(t, false) }
+func signedPlatformFixture(t *testing.T, wrt bool) ([]byte, []byte, string) {
 	t.Helper()
 	pub, priv, e := ed25519.GenerateKey(rand.Reader)
 	if e != nil {
@@ -35,6 +36,12 @@ func signedFixture(t *testing.T) ([]byte, []byte, string) {
 	m := UpdateManifest{Version: "1.0.11", Protocol: 1, MinVersion: "1.0.9"}
 	for _, arch := range []string{"arm32", "arm64"} {
 		m.Assets = append(m.Assets, UpdateAsset{Arch: arch, Name: "UFI-Gate-1.0.11-" + arch + "-update.tar.gz", SHA256: strings.Repeat("ab", 32), Size: 123})
+	}
+	if wrt {
+		for i, arch := range []string{wrtArch, wrtArch + "-offline"} {
+			m.Assets[i].Arch = arch
+			m.Assets[i].Name = "UFI-Gate-" + m.Version + "-" + wrtArch + packageExtension(arch)
+		}
 	}
 	raw, _ := json.Marshal(m)
 	return raw, []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, raw))), base64.StdEncoding.EncodeToString(pub)

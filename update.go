@@ -84,8 +84,8 @@ func officialURL(raw string) bool {
 // 所有候选最终都返回同一份签名过的 update.json / update.tar.gz，安全由签名与哈希兜底。
 var mirrorPrefixes = []string{
 	"",
-	"https://ghfast.top/",
 	"https://gh-proxy.com/",
+	"https://ghfast.top/",
 	"https://ghproxy.net/",
 	"https://mirror.ghproxy.com/",
 }
@@ -99,19 +99,6 @@ func releaseAssetURLs(path string) []string {
 	return urls
 }
 
-// fetchReleaseAsset 按 mirrorPrefixes 顺序尝试拉取某 release 附件，
-// 返回第一个成功的响应体。所有候选都失败时汇总错误。
-func fetchReleaseAsset(ctx context.Context, c *http.Client, path string, limit int64) ([]byte, error) {
-	var errs []string
-	for _, u := range releaseAssetURLs(path) {
-		body, e := fetchUpdate(ctx, c, u, limit)
-		if e == nil {
-			return body, nil
-		}
-		errs = append(errs, e.Error())
-	}
-	return nil, fmt.Errorf("所有下载源均失败（%d 个）：%s", len(errs), strings.Join(errs, " | "))
-}
 func (g *Gate) updateClient() *http.Client {
 	return &http.Client{Transport: g.httpClient.Transport, Timeout: 5 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) > 5 || !officialURL(r.URL.String()) {
@@ -148,6 +135,9 @@ func fetchUpdate(ctx context.Context, c *http.Client, address string, limit int6
 	return b, nil
 }
 func verifyManifest(raw, sig []byte, key string) (UpdateManifest, error) {
+	return verifyPlatformManifest(raw, sig, key, false)
+}
+func verifyPlatformManifest(raw, sig []byte, key string, wrt bool) (UpdateManifest, error) {
 	var m UpdateManifest
 	pub, e := base64.StdEncoding.DecodeString(key)
 	if e != nil || len(pub) != ed25519.PublicKeySize {
@@ -172,16 +162,88 @@ func verifyManifest(raw, sig []byte, key string) (UpdateManifest, error) {
 	seen := map[string]bool{}
 	for _, a := range m.Assets {
 		hash, e := hex.DecodeString(a.SHA256)
-		if e != nil || len(hash) != 32 || a.Size < 1 || a.Size > maxUpdatePackage || !contains([]string{"arm32", "arm64"}, a.Arch) || seen[a.Arch] || a.Name != "UFI-Gate-"+m.Version+"-"+a.Arch+"-update.tar.gz" {
+		expected := map[string]string{"arm32": "arm32-update.tar.gz", "arm64": "arm64-update.tar.gz"}
+		if wrt {
+			expected = map[string]string{wrtArch: wrtArch + ".apk", wrtArch + "-offline": wrtArch + ".tar.gz"}
+		}
+		suffix, ok := expected[a.Arch]
+		if e != nil || len(hash) != 32 || a.Size < 1 || a.Size > maxUpdatePackage || !ok || seen[a.Arch] || a.Name != "UFI-Gate-"+m.Version+"-"+suffix {
 			return m, errors.New("更新附件清单无效")
 		}
 		seen[a.Arch] = true
 	}
 	return m, nil
 }
+
+// Fetch a manifest and its detached signature together. Never trust a mirror's
+// release metadata or accept the other platform's assets.
+func signedRelease(ctx context.Context, c *http.Client, version, key string, wrt bool) (UpdateManifest, error) {
+	path := "releases/latest/download/"
+	if version != "" {
+		if _, err := versionParts(version); err != nil {
+			return UpdateManifest{}, err
+		}
+		path = "releases/download/v" + version + "/"
+	}
+	name := "update.json"
+	if wrt {
+		name = "update-openwrt.json"
+	}
+	var failures []string
+	urls := releaseAssetURLs(path + name)
+	if version == "" {
+		urls[0], urls[1] = urls[1], urls[0]
+	}
+	for _, u := range urls {
+		if ctx.Err() != nil {
+			return UpdateManifest{}, ctx.Err()
+		}
+		attempt, cancel := context.WithTimeout(ctx, 12*time.Second)
+		raw, err := fetchUpdate(attempt, c, u, 64<<10)
+		var sig []byte
+		if err == nil {
+			sig, err = fetchUpdate(attempt, c, u+".sig", 1024)
+		}
+		cancel()
+		if err == nil {
+			var m UpdateManifest
+			m, err = verifyPlatformManifest(raw, sig, key, wrt)
+			if err == nil && (version == "" || m.Version == version) {
+				return m, nil
+			}
+			if err == nil {
+				err = errors.New("发布版本与签名清单不一致")
+			}
+		}
+		failures = append(failures, err.Error())
+	}
+	return UpdateManifest{}, fmt.Errorf("更新清单不可用：%s", strings.Join(failures, " / "))
+}
+
+func verifiedDownload(ctx context.Context, c *http.Client, version string, a UpdateAsset) ([]byte, error) {
+	var last error
+	for _, u := range releaseAssetURLs("releases/download/v" + version + "/" + a.Name) {
+		attempt, cancel := context.WithTimeout(ctx, 90*time.Second)
+		data, err := fetchUpdate(attempt, c, u, a.Size)
+		cancel()
+		if err == nil {
+			sum := sha256.Sum256(data)
+			if int64(len(data)) == a.Size && hex.EncodeToString(sum[:]) == a.SHA256 {
+				return data, nil
+			}
+			err = errors.New("更新包大小或 SHA-256 校验失败")
+		}
+		last = err
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+	}
+	return nil, last
+}
+
 func (g *Gate) checkRelease() ReleaseInfo {
 	info := ReleaseInfo{Checked: time.Now().Unix()}
-	ctx, cancel := context.WithTimeout(g.ctx, 40*time.Second)
+	ctx, cancel := context.WithTimeout(g.ctx, 65*time.Second)
 	defer cancel()
 	c := g.updateClient()
 	var release struct {
@@ -190,38 +252,26 @@ func (g *Gate) checkRelease() ReleaseInfo {
 		Draft      bool   `json:"draft"`
 		Prerelease bool   `json:"prerelease"`
 	}
-	raw, e := fetchUpdate(ctx, c, "https://api.github.com/repos/"+releaseRepo+"/releases/latest", 512<<10)
-	if e == nil {
-		e = json.Unmarshal(raw, &release)
-	}
-	if e == nil {
-		info.Version = strings.TrimPrefix(release.Tag, "v")
-		_, e = versionParts(info.Version)
-	}
-	if e == nil && (release.Draft || release.Prerelease) {
-		e = errors.New("不是正式发布版本")
-	}
-	if e == nil {
-		info.URL = "https://github.com/" + releaseRepo + "/releases/tag/v" + info.Version
-		info.Notes = release.Body
-		var manifest, signature []byte
-		manifest, e = fetchReleaseAsset(ctx, c, "releases/download/v"+info.Version+"/update.json", 64<<10)
-		if e == nil {
-			signature, e = fetchReleaseAsset(ctx, c, "releases/download/v"+info.Version+"/update.json.sig", 1024)
-		}
-		if e == nil {
-			var m UpdateManifest
-			m, e = verifyManifest(manifest, signature, updatePublicKey)
-			if e == nil && m.Version != info.Version {
-				e = errors.New("发布版本与签名清单不一致")
-			}
-			if e == nil {
-				info.Manifest = &m
-			}
+	api, stop := context.WithTimeout(ctx, 8*time.Second)
+	raw, e := fetchUpdate(api, c, "https://api.github.com/repos/"+releaseRepo+"/releases/latest", 512<<10)
+	stop()
+	version := ""
+	if e == nil && json.Unmarshal(raw, &release) == nil && !release.Draft && !release.Prerelease && strings.HasPrefix(release.Tag, "v") {
+		if _, err := versionParts(release.Tag[1:]); err == nil {
+			version = release.Tag[1:]
+			info.Notes = release.Body
 		}
 	}
-	if e != nil {
-		info.Error = e.Error()
+	m, err := signedRelease(ctx, c, version, updatePublicKey, openWrt)
+	if err != nil {
+		info.Error = err.Error()
+		return info
+	}
+	info.Manifest = &m
+	info.Version = m.Version
+	info.URL = "https://github.com/" + releaseRepo + "/releases/tag/v" + m.Version
+	if version == "" {
+		info.Notes = "已通过签名清单检测版本。请打开发布页查看详细说明。"
 	}
 	return info
 }
@@ -267,6 +317,9 @@ func acquireUpdateLock() (*os.File, error) {
 func (g *Gate) beginUpdate(target string) error {
 	if _, e := os.Stat(filepath.Join(dir, "update-journal.json")); e == nil {
 		return errors.New("存在中断的更新，请在宿主菜单启动服务以恢复")
+	}
+	if openWrt && (g.db.Config.Enabled || buildArch() != "arm64") {
+		return errors.New("请先关闭认证，并使用 OpenWrt ARM64 设备")
 	}
 	if demo || !contains([]string{"arm32", "arm64"}, buildArch()) {
 		return errors.New("当前环境只支持检查，不执行设备更新")
@@ -316,6 +369,9 @@ func (g *Gate) beginUpdate(target string) error {
 	return nil
 }
 func (g *Gate) downloadAndLaunch(m UpdateManifest, job UpdateStatus, lock *os.File) error {
+	if openWrt {
+		return g.prepareWrtUpdate(m, job, lock)
+	}
 	var asset UpdateAsset
 	for _, a := range m.Assets {
 		if a.Arch == buildArch() {
@@ -327,13 +383,9 @@ func (g *Gate) downloadAndLaunch(m UpdateManifest, job UpdateStatus, lock *os.Fi
 	}
 	ctx, cancel := context.WithTimeout(g.ctx, 6*time.Minute)
 	defer cancel()
-	data, e := fetchReleaseAsset(ctx, g.updateClient(), "releases/download/v"+m.Version+"/"+asset.Name, asset.Size)
+	data, e := verifiedDownload(ctx, g.updateClient(), m.Version, asset)
 	if e != nil {
 		return e
-	}
-	sum := sha256.Sum256(data)
-	if int64(len(data)) != asset.Size || hex.EncodeToString(sum[:]) != asset.SHA256 {
-		return errors.New("更新包大小或 SHA-256 校验失败")
 	}
 	stage := filepath.Join(dir, "update-stage-"+job.ID)
 	if e = os.Mkdir(stage, 0700); e != nil {
@@ -360,12 +412,8 @@ func (g *Gate) updateAPI(w http.ResponseWriter, r *http.Request) bool {
 	if !strings.HasPrefix(r.URL.Path, "/admin-api/update") {
 		return false
 	}
-	if openWrt {
-		reply(w, 409, map[string]string{"error": "OpenWrt 版请通过软件包升级"})
-		return true
-	}
 	if r.Method == "GET" && r.URL.Path == "/admin-api/update" {
-		reply(w, 200, map[string]any{"current": currentVersion(), "arch": buildArch(), "release": g.release, "checking": g.updateChecking, "status": readUpdateStatus(), "autoCheck": g.db.Config.AutoUpdateCheck, "signatureReady": updatePublicKey != ""})
+		reply(w, 200, map[string]any{"current": currentVersion(), "arch": updateArch(), "release": g.release, "checking": g.updateChecking, "status": readUpdateStatus(), "autoCheck": g.db.Config.AutoUpdateCheck, "signatureReady": updatePublicKey != ""})
 		return true
 	}
 	var e error

@@ -11,15 +11,15 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 为 [UFI-TOOLS](https://github.com/kanoqwq/UFI-TOOLS/tree/http-server-version) 随身 WiFi 提供网页认证、设备准入与流量配额管理。
 
-开放热点连接后，访客先完成认证，再获得上网许可。管理后台独立运行，采用 Fluent / WinUI 3 视觉风格，适配手机、平板和电脑。
+开放热点连接后，访客先完成认证，再获得上网许可。管理后台独立运行，采用 HeroUI v3，支持跟随系统、浅色和深色模式，适配手机、平板和电脑。访客门户也提供这三种模式，默认跟随系统，在 Logo 右侧切换并独立记忆选择。
 
-**当前版本：`1.2.3`。** 新增门户页面设计器，让管理员可视化美化认证首页、等待审批、认证成功与访问受限页面。本版不包含广告功能。
+**当前版本：`2.0.0`。** UFI-TOOLS 与 OpenWrt 首次同步发布正式版，新增三种显示主题、实时流量图和 OpenWrt 在线更新。
 
 官网与在线演示：<https://nanbeiluduo.github.io/UFI-Gate/> 。可以在浏览器里试用认证门户和管理后台，无需设备。
 
-## OpenWrt 测试版
+## OpenWrt 正式版
 
-中兴随身 WiFi 定制 OpenWrt 25.12.5（aarch64_generic）可试用独立的 UFI-Gate 0.0.1 Alpha。APK 已包含 LuCI 入口。请先准备 USB 恢复通道，阅读 [OpenWrt 安装、首次设置和测试说明](docs/OPENWRT.md)。预发布版本请在 [全部 Releases](https://github.com/nanbeiluduo/UFI-Gate/releases) 中查找。
+中兴随身 WiFi 定制 OpenWrt 25.12.5（aarch64_generic）支持独立安装 UFI-Gate。APK 已包含 LuCI 入口。请先准备 USB 恢复通道，阅读 [OpenWrt 安装、首次设置和测试说明](docs/OPENWRT.md)。[最新正式版](https://github.com/nanbeiluduo/UFI-Gate/releases/latest) 提供直连和镜像安装命令。0.0.1 Alpha 用户需手动升级一次。
 
 ## 下载与安装
 
@@ -29,8 +29,8 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 | 输出 | 下载文件 |
 | --- | --- |
-| `armv7l` / `armv8l` | `UFI-Gate-1.2.3-arm32.js` |
-| `aarch64` / `arm64` | `UFI-Gate-1.2.3-arm64.js` |
+| `armv7l` / `armv8l` | `UFI-Gate-2.0.0-arm32.js` |
+| `aarch64` / `arm64` | `UFI-Gate-2.0.0-arm64.js` |
 
 ARM32 使用 `GOARCH=arm GOARM=7,softfloat CGO_ENABLED=0`，不依赖设备的动态链接器或硬浮点支持；要求 ARMv7 或更高的 32 位执行环境。`armv8l` 应选择 ARM32 包，不能通过跳过架构检测运行 ARM64 二进制。其他架构会在写入服务前被拒绝。
 
@@ -48,7 +48,7 @@ ARM32 使用 `GOARCH=arm GOARM=7,softfloat CGO_ENABLED=0`，不依赖设备的�
 
 > 提示：新连入的设备若没自动弹出认证页，多半是系统把该网络记成了“已验证”。在手机上「忽略此网络」后重新连接即可触发门户探测。
 
-所有插件合计受宿主 5 MiB 存储限制；每个安装包独立校验该上限，请勿同时导入两种架构。完整步骤、配置口径和故障处理见 [安装与管理指南](docs/INSTALL.md)。
+安装器建议控制在 5 MiB 内，请勿同时导入两种架构。完整步骤、配置口径和故障处理见 [安装与管理指南](docs/INSTALL.md)。
 
 ### 参考文档索引
 
@@ -157,6 +157,7 @@ node tests/ui-test.cjs
 
 | 版本 | 说明 |
 | --- | --- |
+| `2.0.0` | UFI-TOOLS 与 OpenWrt 首次同步发布正式版，新增三种显示主题、实时流量图和 OpenWrt 在线更新。[详情](docs/releases/v2.0.0.md) |
 | `1.2.3` | 新增门户页面设计器，让管理员可视化美化认证首页、等待审批、认证成功与访问受限页面。本版不包含广告功能。[详情](docs/releases/v1.2.3.md) |
 | `1.2.2` | 优化管理后台的页面内确认弹窗与响应式布局，修复小屏、手机和低高度窗口中侧栏菜单及退出登录按钮难以完整访问的问题。[详情](docs/releases/v1.2.2.md) |
 | `1.2.1` | 修复旧用户可能依靠历史确认值跳过开启认证引导的问题：每次手动开启认证均需本次勾选服务设置确认项，并保留自动跳转、聚焦与高亮引导；README 新增参考文档索引。[详情](docs/releases/v1.2.1.md) |

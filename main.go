@@ -39,7 +39,7 @@ import (
 //go:embed web/*
 var web embed.FS
 
-const version = "1.2.3"
+const version = "2.0.0"
 
 var dir string
 var demo bool
@@ -927,6 +927,10 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if v.Enabled {
+			if openWrt && (g.updatePreparing || updateBusy(readUpdateStatus().Phase)) {
+				fail(w, errors.New("更新期间请保持认证关闭"))
+				return
+			}
 			if e = validateConfig(g.db.Config); e != nil {
 				break
 			}
@@ -1565,7 +1569,7 @@ func (g *Gate) portalHandler() http.Handler {
 			staticFile(w, r, "admin-access.js")
 		case "/recovery.js":
 			staticFile(w, r, "recovery.js")
-		case "/portal-theme.js", "/portal-theme.css":
+		case "/guest-mode.js", "/portal-theme.js", "/portal-theme.css":
 			staticFile(w, r, r.URL.Path[1:])
 		case "/portal.js":
 			staticFile(w, r, "portal.js")
@@ -1626,7 +1630,9 @@ func (g *Gate) adminHandler() http.Handler {
 		if openWrt && r.URL.Path == "/" && g.redirectSetup(w, r) {
 			return
 		}
-		if r.URL.Path == "/portal-designer.js" || r.URL.Path == "/portal-theme.js" || r.URL.Path == "/portal-theme.css" {
+		if r.URL.Path == "/ui/workspace.js" || r.URL.Path == "/ui/workspace.css" {
+			staticFile(w, r, r.URL.Path[1:])
+		} else if r.URL.Path == "/portal-designer.js" || r.URL.Path == "/portal-theme.js" || r.URL.Path == "/portal-theme.css" {
 			staticFile(w, r, r.URL.Path[1:])
 		} else if r.URL.Path == "/style.css" {
 			staticFile(w, r, "style.css")

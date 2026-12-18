@@ -14,7 +14,7 @@ type updateTransport func(*http.Request) (*http.Response, error)
 func (f updateTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestReleaseCheckSignedAndInvalid(t *testing.T) {
 	g := testGate(t)
-	raw, sig, key := signedFixture(t)
+	raw, sig, key := signedPlatformFixture(t,openWrt)
 	old := updatePublicKey
 	updatePublicKey = key
 	defer func() { updatePublicKey = old }()

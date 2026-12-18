@@ -203,7 +203,9 @@ func launchUpdater(stage string, job UpdateStatus, lock *os.File) error {
 	if e != nil {
 		return e
 	}
-	if e = copyAtomic(self, runner, 0700); e != nil {
+	if openWrt {
+		runner = self
+	} else if e = copyAtomic(self, runner, 0700); e != nil {
 		return e
 	}
 	f, e := os.OpenFile(filepath.Join(dir, "update.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)

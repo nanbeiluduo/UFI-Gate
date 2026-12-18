@@ -179,6 +179,8 @@ func (g *Gate) notificationLoop() {
 	g.mu.Lock()
 	raw, _ := os.ReadFile(filepath.Join(dir, "release-cache.json"))
 	_ = json.Unmarshal(raw, &g.release)
+	// Cached JSON is display-only. Only live, signature-verified checks may install.
+	g.release.Manifest = nil
 	if !demo {
 		s := readUpdateStatus()
 		if updateBusy(s.Phase) {
@@ -203,7 +205,7 @@ func (g *Gate) notificationLoop() {
 		}
 		g.mu.Lock()
 		now := time.Now().Unix()
-		if !openWrt && g.db.Config.AutoUpdateCheck && !g.updateChecking && now-g.release.Checked >= 86400 {
+		if g.db.Config.AutoUpdateCheck && !g.updateChecking && now-g.release.Checked >= 86400 {
 			_ = g.beginReleaseCheck()
 		}
 		s := readUpdateStatus()

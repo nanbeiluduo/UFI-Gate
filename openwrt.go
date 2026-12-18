@@ -92,7 +92,6 @@ func (g *Gate) wrtInit() error {
 		c.Enabled = false
 	}
 	c.LAN, c.Gateway = lan, ip
-	c.AutoUpdateCheck = false
 	// Clear only owned tables left after a crash, before opening the listeners.
 	return g.fw.cleanup()
 }

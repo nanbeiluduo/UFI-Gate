@@ -24,9 +24,6 @@ func currentVersion() string {
 	if releaseVersion != "" {
 		return releaseVersion
 	}
-	if openWrt {
-		return "0.0.1-alpha"
-	}
 	return version
 }
 func versionParts(s string) ([3]int64, error) {

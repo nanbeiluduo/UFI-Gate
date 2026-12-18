@@ -94,7 +94,10 @@ func TestWrtOffload(t *testing.T) {
 	if wrtCheckOffload() == nil {
 		t.Fatal("runtime flowtable ignored")
 	}
-	if w := call(g.adminHandler(), "/admin-api/update/install", "POST", map[string]string{}, true, g); w.Code != 409 {
+	if w := call(g.adminHandler(), "/admin-api/update", "GET", nil, true, g); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if w := call(g.adminHandler(), "/admin-api/update/install", "POST", map[string]string{}, true, g); w.Code != 400 {
 		t.Fatal(w.Code)
 	}
 }

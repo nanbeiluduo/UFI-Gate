@@ -21,6 +21,12 @@ func updateCLIFlags() bool {
 	repair := flag.Bool("repair", false, "允许同版本修复")
 	networkCLI := networkCLIFlags()
 	flag.Parse()
+	if openWrt && *stage != "" && *inherited && !*resume {
+		if err := applyWrtUpdate(*stage, *target, *id); err != nil {
+			log.Fatal(err)
+		}
+		return true
+	}
 	if openWrt && (*stage != "" || *resume || *installed) {
 		log.Fatal("OpenWrt 请使用原生软件包和服务管理")
 	}
