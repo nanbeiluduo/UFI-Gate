@@ -14,12 +14,26 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await page.locator('#user').fill('admin');await page.locator('#pass').fill('AdminPass123');await page.locator('#loginbtn').click();await saveRecovery(page);await page.locator('#view').waitFor();
  const enabled=()=>page.evaluate(async()=>(await(await fetch('/admin-api/dashboard')).json()).enabled);
  const saved=()=>page.evaluate(async()=>(await(await fetch('/admin-api/config')).json()).config.Verified);
+ const saveSettings=async expected=>{
+  // The form is replaced after the POST and config refresh. A toast can belong to an earlier save.
+  const previous=await page.locator('#verified').elementHandle();
+  const [response]=await Promise.all([
+   page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/admin-api/config'),
+   page.locator('[data-action=save-settings]').click()
+  ]);
+  assert.equal(response.status(),200,'config POST failed');
+  assert.equal((await response.json()).ok,true,'config POST not acknowledged');
+  assert.equal(response.request().postDataJSON().Verified,expected,'unexpected submitted confirmation');
+  await page.waitForFunction(el=>!el.isConnected,previous);
+  await previous.dispose();
+  assert.equal(await saved(),expected,'unexpected stored confirmation');
+ };
  // Existing accounts may already have Verified=true. That historical value must not skip this activation's checkbox.
  assert.equal(await saved(),true);
  await page.locator('[data-action=toggle]').click();await page.locator('#verified').waitFor();
  assert.equal(await page.locator('#verified').isChecked(),false);assert.equal(await page.locator('#verified').evaluate(e=>document.activeElement===e),true);assert.equal(await enabled(),false);
  assert(await page.locator('#verified').evaluate(e=>e.closest('label').getAnimations().length)>0);
- await page.locator('#verified').check();await page.locator('[data-action=save-settings]').click();await page.locator('#toast').filter({hasText:'设置已保存'}).waitFor();
+ await page.locator('#verified').check();await saveSettings(true);
  // Reproduce 1.2.0: uncheck without saving while persisted Verified remains true. Do not rerender away this draft.
  await page.locator('#verified').uncheck();await page.locator('#lan').fill('unsaved-interface');await page.locator('[data-action=toggle]').click();
  assert.equal(await enabled(),false);assert.equal(await saved(),true);assert.equal(await page.locator('#verified').isChecked(),false);assert.equal(await page.locator('#lan').inputValue(),'unsaved-interface');
@@ -29,9 +43,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await page.locator('#verified').uncheck();await page.locator('[data-action=toggle]').click();await page.locator("#confirm-accept").click();await page.locator('[data-action=toggle]').filter({hasText:'开启认证'}).waitFor();assert.equal(await enabled(),false);assert.equal(await page.locator('#verified').isChecked(),false);
  await page.locator('[data-nav=dashboard]').click();await page.locator('[data-action=toggle]').click();await page.locator('#verified').waitFor();assert.equal(await page.locator('#verified').isChecked(),false);
  // New/unconfirmed saved config requires explicit check AND saving the changed configuration.
- await page.locator('[data-action=save-settings]').click();await page.locator('#toast').filter({hasText:'设置已保存'}).waitFor();assert.equal(await saved(),false);
+ await saveSettings(false);
  await page.locator('#verified').check();await page.locator('[data-action=toggle]').click();assert.equal(await enabled(),false);assert.equal(await page.locator('#verified').isChecked(),true);
- await page.locator('[data-action=save-settings]').click();await page.locator('#toast').filter({hasText:'设置已保存'}).waitFor();
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('#verified'));
+ await saveSettings(true);
  // Reloading starts a new confirmation flow even when the stored flag is true.
  await page.reload();await page.locator('#view').waitFor();await page.locator('[data-action=toggle]').click();await page.locator('#verified').waitFor();assert.equal(await page.locator('#verified').isChecked(),false);assert.equal(await enabled(),false);
  // This guided jump never auto-checks or auto-saves the user's confirmation.

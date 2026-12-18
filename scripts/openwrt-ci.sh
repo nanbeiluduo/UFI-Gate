@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-version=${1:-0.0.1}
+version=$1
 sdk=openwrt-sdk-25.12.5-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64
 work=$(mktemp -d)
 curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/$sdk.tar.zst" -o "$work/sdk.tar.zst"
@@ -9,6 +9,7 @@ tar --zstd -xf "$work/sdk.tar.zst" -C "$work" "$sdk/staging_dir/host"
 sudo apt-get update -qq
 sudo apt-get install -y fakeroot nftables
 python3 scripts/build_openwrt.py --version "$version" --apk "$work/$sdk/staging_dir/host/bin/apk"
+unset UPDATE_SIGNING_KEY
 (cd dist/openwrt && sha256sum -c SHA256SUMS-openwrt)
 node --check web/install.js
 node --check packaging/openwrt/root/www/luci-static/resources/view/ufi-gate.js

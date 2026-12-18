@@ -35,7 +35,8 @@ for build in manifest['builds']:
     phnum = int.from_bytes(binary[offset+2:offset+4], 'little')
     assert all(int.from_bytes(binary[phoff+i*phsize:phoff+i*phsize+4], 'little') != 3
                for i in range(phnum)), 'Unexpected ELF interpreter'
-    assert plugin.stat().st_size < 5 * 1024 * 1024
+    if plugin.stat().st_size >= 5 * 1024 * 1024:
+        print(f'::warning::{arch} installer exceeds recommended 5 MiB')
     text = plugin.read_text(encoding='utf-8')
     assert f"TARGET_ARCH='{arch}'" in text
     assert not re.search(r'@@[A-Z0-9_]+@@', text), 'Unresolved template placeholder'

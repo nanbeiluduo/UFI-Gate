@@ -15,6 +15,14 @@ let logs='';daemon.stderr.on('data',b=>logs+=b);const sleep=ms=>new Promise(r=>s
  await page.getByRole('button',{name:'保存草稿',exact:true}).click();await page.locator('.pt-status').filter({hasText:'草稿已保存'}).waitFor();assert.equal(await(await fetch('http://127.0.0.1:8090/api/portal-theme')).json(),null);
  await page.getByRole('button',{name:'发布',exact:true}).click();await page.locator('#confirm-accept').click();await page.locator('.pt-status').filter({hasText:'操作成功'}).waitFor();
  const visitor=await browser.newPage();await visitor.goto('http://127.0.0.1:8090');await visitor.locator('.pt-active').waitFor();assert.equal(await visitor.locator('.pt-region script').count(),0);assert.equal(await visitor.locator('#admin-login').count(),1);
+ const customBackground=()=>visitor.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+ const original=await customBackground();
+ const cardColor=()=>visitor.locator('#card').evaluate(el=>getComputedStyle(el).backgroundColor);
+ await visitor.getByRole('button',{name:'浅色',exact:true}).click();
+ const light=await cardColor();
+ await visitor.getByRole('button',{name:'深色',exact:true}).click();
+ assert.notEqual(await cardColor(),light);
+ assert.equal(await customBackground(),original);
  for(const key of ['login','waiting','success','restricted']){await page.getByLabel('页面',{exact:true}).selectOption(key);assert.equal(await page.locator('.pt-protected').count(),1)}
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:800});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+width+' '+JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=='fixed').map(e=>({tag:e.tagName,cls:e.className,w:e.getBoundingClientRect().width})).slice(-15))))}
  await page.setViewportSize({width:1440,height:900});await page.getByLabel('页面',{exact:true}).selectOption('login');await page.getByRole('button',{name:'＋ 双列容器',exact:true}).click();await page.getByRole('button',{name:'编辑容器内部',exact:true}).click();await page.getByRole('button',{name:'＋ 文本',exact:true}).click();await page.getByLabel('文字',{exact:true}).fill('容器内文字');await page.getByLabel('文字',{exact:true}).blur();await page.getByRole('button',{name:'返回外层容器',exact:true}).click();

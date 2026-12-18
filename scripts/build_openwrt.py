@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import hashlib
+import json
 import io
 import os
 from pathlib import Path
@@ -26,9 +27,12 @@ def stage(base, go, version):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
             target.chmod(0o755 if target.read_bytes().startswith(b"#!") else 0o644)
+    key = ""
+    if os.environ.get("UPDATE_SIGNING_KEY"):
+        key = subprocess.check_output([go, "run", "-mod=vendor", "./tools/update-sign", "--public"], cwd=ROOT, text=True).strip()
     binary = base / "root/usr/sbin/ufi-gate"
     subprocess.run([go, "build", "-tags", "openwrt", "-trimpath", "-buildvcs=false", "-mod=vendor",
-                    f"-ldflags=-s -w -buildid= -X main.releaseVersion={version}-alpha",
+                    f"-ldflags=-s -w -buildid= -X main.releaseVersion={version} -X main.updatePublicKey={key}",
                     "-o", str(binary), "."], cwd=ROOT, check=True,
                    env={**os.environ, "GOOS":"linux", "GOARCH":"arm64", "GOARM64":"v8.0", "CGO_ENABLED":"0"})
     elf = binary.read_bytes()
@@ -61,7 +65,7 @@ def apk_command(base, file, apk, version):
     # Use the same host apk mkpkg interface as OpenWrt include/package-pack.mk.
     # fakeroot prevents the Actions runner UID from ending up in the package.
     args = ["fakeroot", str(apk), "mkpkg"]
-    for field in ["name:ufi-gate", f"version:{version}_alpha-r1", "arch:aarch64_generic",
+    for field in ["name:ufi-gate", f"version:{version}-r1", "arch:aarch64_generic",
                   "description:UFI-Gate captive portal with LuCI entry for ZTE mobile WiFi",
                   "license:MIT", "origin:ufi-gate", "url:https://github.com/nanbeiluduo/UFI-Gate",
                   "maintainer:nanbeiluduo", "depends:firewall4 nftables-json ip-full luci-base"]:
@@ -86,7 +90,7 @@ def apk_package(base, file, apk, version):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--go", default="go")
-    parser.add_argument("--version", default="0.0.1")
+    parser.add_argument("--version", default="2.0.0")
     parser.add_argument("--out", type=Path, default=ROOT / "dist/openwrt")
     parser.add_argument("--apk", type=Path, help="Path to SDK staging_dir/host/bin/apk (Linux)")
     args = parser.parse_args()
@@ -94,7 +98,7 @@ def main():
         parser.error("use X.Y.Z")
     out = args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
-    prefix = f"UFI-Gate-{args.version}-alpha-openwrt-aarch64_generic"
+    prefix = f"UFI-Gate-{args.version}-openwrt-aarch64_generic"
     files = [out / (prefix + ".tar.gz")]
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp)
@@ -103,8 +107,18 @@ def main():
         if args.apk:
             files.append(out / (prefix + ".apk"))
             apk_package(base, files[-1], args.apk.resolve(), args.version)
+    finish(out,args.version,files,args.go)
+
+def finish(out,version,files,go):
     sums = "".join(f"{digest(p)}  {p.name}\n" for p in files)
     (out/"SHA256SUMS-openwrt").write_bytes(sums.encode())
+    if any(p.suffix==".apk" for p in files) and os.environ.get("UPDATE_SIGNING_KEY"):
+        manifest = out / "update-openwrt.json"
+        data = {"version":version, "protocol":1, "min_version":"2.0.0",
+                "assets":[{"arch":"openwrt-aarch64_generic" + ("-offline" if p.suffix==".gz" else ""),
+                           "name":p.name, "size":p.stat().st_size, "sha256":digest(p)} for p in files]}
+        manifest.write_bytes((json.dumps(data,indent=2)+"\n").encode())
+        subprocess.run([go, "run", "-mod=vendor", "./tools/update-sign", "--manifest", str(manifest)], cwd=ROOT,check=True)
     print(sums,end="")
 
 

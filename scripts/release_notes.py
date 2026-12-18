@@ -11,16 +11,16 @@ def render(out, repo, tag, android, wrt, notes):
     for version in (android,wrt):
         if not re.fullmatch(r"\d+\.\d+\.\d+",version):
             raise ValueError("Bad version")
-    if tag not in (f"v{android}",f"openwrt-v{wrt}-alpha"):
+    if tag != f"v{android}" or android != wrt:
         raise ValueError("Bad tag")
-    prefix = f"UFI-Gate-{wrt}-alpha-openwrt-aarch64_generic"
+    prefix = f"UFI-Gate-{wrt}-openwrt-aarch64_generic"
     apk = out / "openwrt" / (prefix + ".apk")
     bundle = apk.with_suffix(".tar.gz")
     assets = [
         ("UFI-TOOLS ARM32", out / f"UFI-Gate-{android}-arm32.js"),
         ("UFI-TOOLS ARM64", out / f"UFI-Gate-{android}-arm64.js"),
-        ("OpenWrt 25.12.5 ARM64 · Alpha · 含 LuCI",apk),
-        ("OpenWrt ARM64 · Alpha · 离线测试包",bundle),
+        ("OpenWrt 25.12.5 ARM64 · 含 LuCI",apk),
+        ("OpenWrt ARM64 · 离线包",bundle),
     ]
     base = f"https://github.com/{repo}/releases/download/{tag}/"
     text = notes.rstrip()+"\n\n## 安装包\n\n| 适用系统 | 文件 |\n| --- | --- |\n"
@@ -32,7 +32,7 @@ def render(out, repo, tag, android, wrt, notes):
     text += """
 ## OpenWrt 一键安装
 
-适用于使用 apk 的 aarch64_generic 定制固件。请在可信的 GitHub 发布页复制以下任一命令，在设备 SSH 的 root 终端执行。命令从临时目录安装本地 APK，先校验本页固定的 SHA-256。Alpha 包尚未加入系统信任库，仅对这一次本地安装允许未签名包，安装时不联网解析依赖。不要与离线测试包混装。
+适用于使用 apk 的 aarch64_generic 定制固件。请在可信的 GitHub 发布页复制以下任一命令，在设备 SSH 的 root 终端执行。命令从临时目录安装本地 APK，先校验本页固定的 SHA-256。APK 尚未加入系统信任库，仅对这一次本地安装允许未签名包，安装时不联网解析依赖。不要与离线包混装。
 """
     for title,mirror in [("GitHub 直连",""),("gh-proxy.com 镜像","https://gh-proxy.com/")]:
         cmd = (f'(set -eu; [ "$(uname -m)" = aarch64 ]; [ "$(cat /etc/apk/arch)" = aarch64_generic ]; '
@@ -62,4 +62,6 @@ if __name__ == "__main__":
     wrt=(a.out/"openwrt/SHA256SUMS-openwrt").read_text().splitlines()
     if len(wrt)!=2:
         raise ValueError("Expected native and offline packages")
+    for name in ("update-openwrt.json", "update-openwrt.json.sig"):
+        wrt.append(hashlib.sha256((a.out/"openwrt"/name).read_bytes()).hexdigest()+"  "+name)
     sums.write_bytes(("\n".join(android+wrt)+"\n").encode())
