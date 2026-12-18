@@ -4,6 +4,8 @@
 /ufi-gate-arm64
 /ufi-gate-arm64.gz
 /node_modules/
+/frontend/node_modules/
+/frontend/.vite/
 /package-lock.json
 /tests/screenshots/
 __pycache__/
