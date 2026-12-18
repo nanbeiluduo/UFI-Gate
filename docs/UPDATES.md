@@ -10,7 +10,7 @@
 
 点击确认后，只先写入随机命名的暂存目录，再启动独立安装进程。该进程取得与后台更新共用的文件锁，重新检查本地版本，因此两个入口不能同时安装。安装不会依赖宿主页面一直打开。菜单中的「查看更新状态」读取任务状态和最近更新日志。
 
-## 后台更新
+## UFI-TOOLS 后台更新
 
 1. 登录后台，进入「更新管理」，点击「检查更新」。默认不自动检查；可开启每日自动检查，自动检查只通知，不自动安装。
 2. 查看当前版本、架构、最新正式版本、发布时间说明与检查结果。每次检查至少间隔 30 秒。当前仅使用 `nanbeiluduo/UFI-Gate` 的 GitHub latest 正式 Release，不接受自定义更新源或测试版本。
@@ -64,16 +64,25 @@ go run -mod=vendor ./tools/update-sign --generate D:\Desktop\UFI-Gate-update-key
 
 ## GitHub Actions 与附件
 
-通过 Actions → Publish release 手动触发，由工作流创建新标签。正式版选择 stable，准备 `docs/releases/vX.Y.Z.md` 并填写版本号，工作流会更新 README 和 main.go。预发布选择 openwrt-alpha，使用独立标签且不修改 latest。详见 [OpenWrt 发布说明](OPENWRT.md#开发与一键发布)。
+进入 Actions → Publish release，选择要发布的分支并只填版本号，例如 `v2.0.0`。工作流读取 `docs/releases/v2.0.0.md`，更新 README 和 main.go，测试、打包并创建同名标签。请保留 1.2.3 正式版使用的 `UPDATE_SIGNING_KEY`。工作流会核对公开的 1.2.3 验签公钥，不符时停止发布。
 
-两种渠道共用 UFI-TOOLS 的签名 Secret，生成以下附件。
+一次正式发布包含以下文件。
 
 - `UFI-Gate-X.Y.Z-arm32.js`、`UFI-Gate-X.Y.Z-arm64.js`；
 - `UFI-Gate-X.Y.Z-arm32-update.tar.gz`、`UFI-Gate-X.Y.Z-arm64-update.tar.gz`；
 - `update.json`、`update.json.sig`；
-- OpenWrt ARM64 的 APK 和备用离线 tar 包
+- OpenWrt ARM64 的 APK、离线 tar 包、`update-openwrt.json` 和 `update-openwrt.json.sig`
 - 源码 ZIP、`build-info.json`、`SHA256SUMS`。
 
 `update.json` 的 Ed25519 签名绑定版本、架构、协议、最低版本、文件名、大小和散列值。不能只上传 JS 后宣称支持后台一键更新。缺少签名或附件时，后台显示原因并禁用安装。
 
 CI 使用临时测试密钥验证完整构建，不使用正式私钥。发布工作流使用仓库 Secret，先创建草稿、上传所有附件，再公开发布。测试包含逻辑/竞态检查、安装器测试、浏览器交互，以及 QEMU 下的 ARM 测试；实际固件上的 Root、iptables、进程守护和重启恢复仍需设备验收。
+
+
+## 2.0 起的多平台兼容性
+
+旧版通过 GitHub releases/latest 检查正式版本，只接受协议 1 的 update.json 及其 .sig，清单始终包含两个 ARM 附件。OpenWrt 使用独立的 update-openwrt.json 及其 .sig。v2.0 起，在版本接口不可用时也会从 gh-proxy.com 等传输渠道读取签名清单，镜像无法替代签名。1.2.3 客户端的首个版本接口请求仍需要能够访问 api.github.com。
+
+OpenWrt 安装时按原有安装方式选择 APK 或离线包。请先关闭认证，保持 USB 管理连接。如果无法获取并验证当前版本的回退包，服务不会停止。新服务启动或版本检查失败时，更新器会尝试重装回退包。断电等异常中断仍可能需要人工处理。详见 [OpenWrt 升级步骤](OPENWRT.md#在线更新)。
+
+本地修改界面后在 frontend 运行 npm ci 和 npm run build，再回仓库根目录执行 Go 测试与 build.py。安装器超过 5 MiB 时工作流给出提示。

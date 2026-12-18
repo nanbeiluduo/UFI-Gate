@@ -1,0 +1,64 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "@heroui/styles/themes/default";
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/variants";
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/card.css" layer(components);
+@import "@heroui/styles/components/chip.css" layer(components);
+
+.overview{display:grid;gap:18px;min-width:0;--upload:#0b9e85}
+.stats,.overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.overview-grid{grid-template-columns:minmax(0,1.95fr) minmax(266px,1fr)}
+.overview .card{padding:22px;display:flex;flex-direction:column;gap:12px;min-width:0;color:var(--ink);overflow:hidden}
+.overview .row h2,.overview h2{margin:0;font-size:17px}
+.stat>div,.fact,.user-row,.chart-legend,.chart-legend span,.switches,.theme-modes{display:flex;align-items:center}
+.overview .stat{gap:8px}
+.stat>div,.fact{justify-content:space-between;font-size:13px;color:var(--muted)}
+.stat>div svg{color:var(--blue)}
+.stat>strong{font-size:clamp(20px,2vw,32px);line-height:1.3;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.overview small,.quiet{color:var(--muted);font-size:12px}
+.plot-body{height:235px;min-width:0;font-size:11px}
+.chart-legend{gap:16px;font-size:12px}
+.chart-legend span{gap:3px}
+.chart-legend span:first-child svg{color:var(--blue)}
+.chart-legend span+span svg{color:var(--upload)}
+.donut,.donut>div{display:grid;place-items:center;border-radius:50%;margin:auto}
+.donut{width:144px;height:144px;transform:rotate(-32deg)}
+.donut>div{width:124px;height:124px;transform:rotate(32deg);align-content:center;background:var(--card);font-size:12px;color:var(--muted)}
+.donut strong{font-size:27px;line-height:1.3;color:var(--ink)}
+.fact b{color:var(--ink);font-weight:550}
+.user-row{gap:12px;font-size:13px}
+.user-row>span{width:22px;text-align:center;color:var(--muted)}
+.user-row>div{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.user-row>div div{margin-top:5px;background:var(--line)}
+.user-row i{display:block;height:4px;background:var(--blue);border-radius:8px}
+.user-row b{font-weight:550}
+.quiet{display:grid;place-items:center;align-content:center;gap:8px;min-height:110px;flex:1;height:100%}
+.quiet svg{color:var(--good)}
+.overview .button,.theme-modes .button,#fold.button,#logout.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;box-shadow:none;color:var(--muted);background:transparent;border:none;padding:6px 10px;font-size:13px;min-width:0;height:auto}
+.overview .button:hover,#logout.button:hover,#fold.button:hover{color:var(--ink);background:var(--chip-bg)}
+.overview .queue>.button{background:var(--chip-bg);border-radius:12px;width:100%;color:var(--ink);min-height:38px}
+.queue .chip{background:var(--chip-bg);color:var(--ink);font-size:12px;padding:4px 9px;border-radius:15px}
+.switches,.theme-modes{background:var(--chip-bg);border-radius:11px;padding:3px;gap:2px}
+.switches .button,.theme-modes .button{border-radius:8px;font-size:12px;flex:1;white-space:nowrap}
+.switches .button[aria-pressed=true],.theme-modes .button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.admin-page .sidebar .brand{display:flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.65px;padding:2px 7px 20px}
+.admin-page .brand img{width:30px;height:30px;margin:0;border-radius:10px}
+#fold.button{margin-left:auto;width:32px;padding:0}
+.side-version{font-size:11px;margin:9px 0 0;text-align:center}
+#logout.button{width:100%;min-height:34px;margin-top:4px}
+@media(min-width:768px){
+.folded .app{grid-template-columns:78px minmax(0,1fr)}
+.folded .sidebar{padding-inline:9px}
+.folded .nav button{justify-content:center;padding:10px}
+.folded .brand strong,.folded .brand img,.folded .nav button span,.folded .side-version,.folded #logout span{display:none}
+.folded #fold.button{margin:auto}
+.folded .sidebar footer{padding-inline:0}
+.folded .theme-modes{flex-direction:column}
+.folded .theme-modes button{width:100%}
+}
+@media(max-width:1150px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){#fold.button{display:none}.overview .card{padding:16px}.stats,.overview,.overview-grid{gap:12px}.admin-page .sidebar .brand{padding-bottom:10px}.theme-modes .button{min-height:38px}.plot-body{height:195px}}
+@media(max-width:480px){.stat>strong{font-size:19px}.overview .stat{padding:13px}.overview small{font-size:11px}.overview .row{flex-wrap:wrap}.stat>div{font-size:12px}}
+@media(max-height:540px){.side-version{display:none}.admin-page .sidebar .brand{padding:0 6px 5px}.admin-page #logout.button{min-height:30px}}

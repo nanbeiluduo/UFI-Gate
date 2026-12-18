@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 [ -z "${IPKG_INSTROOT:-}" ] || exit 0
+if [ "${1:-}" != "--offline" ]; then
+    rm -f /etc/ufi-gate/offline-install
+fi
 /etc/init.d/ufi-gate enable
 if /etc/init.d/ufi-gate running >/dev/null 2>&1; then
     /etc/init.d/ufi-gate restart

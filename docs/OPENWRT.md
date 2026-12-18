@@ -1,4 +1,4 @@
-# UFI-Gate · OpenWrt 0.0.1 Alpha
+# UFI-Gate · OpenWrt 2.0.0
 
 适用范围为中兴 MU300、F50 Pro、U30 Pro 的 OpenWrt 25.12.5 定制系统，目标架构为 `aarch64_generic`。已做 ARM64 虚拟机验证，机型真机兼容性仍待测试。本文中的端口和路径均为本版本默认值。
 
@@ -19,7 +19,7 @@ nft list tables
 
 ## 安装
 
-推荐使用发布页提供的 GitHub 直连或 gh-proxy.com 镜像命令。两个命令采用相同的 SHA-256，先校验再安装。若是本地测试版，请先将 APK 放到设备的 /tmp 并按随包校验值验证。Alpha 暂无 OpenWrt 软件源签名，`--allow-untrusted` 仅用于本地已核验的这个包。不要修改全局信任配置。若遇到缺少依赖、只读分区或易失根目录提示，先检查固件的包管理方式及持久化能力。
+推荐使用发布页提供的 GitHub 直连或 gh-proxy.com 镜像命令。两个命令采用相同的 SHA-256，先校验再安装。若是本地测试版，请先将 APK 放到设备的 /tmp 并按随包校验值验证。APK 暂未加入系统信任库，`--allow-untrusted` 仅用于本地已核验的这个包。不要修改全局信任配置。若遇到缺少依赖、只读分区或易失根目录提示，先检查固件的包管理方式及持久化能力。
 
 主程序、LuCI 菜单和恢复工具合并为一份 APK。菜单在 **服务 → UFI-Gate 网闸**，刷新 LuCI 页面后可见。也可以在 SSH 终端操作。
 
@@ -51,7 +51,15 @@ nft list table bridge ufi_gate
 nft list table inet ufi_gate
 ```
 
-**Alpha 限制**。不支持保证计费精度，不保证阻止同网桥设备之间的二层互访。每 5 秒采样，周期保存约 60 秒，掉电或重载可能丢失少量增量。限速是按字节速率丢包。正式准入只支持访客 IPv4，管理网络和蜂窝侧不全局关闭 IPv6。单 AP 之外的无线网络不受控。规则冲突、分载回开或接口异常可能导致系统恢复普通联网，不能作为持续强制隔离方案。实测后再决定是否部署。
+**当前限制**。不支持保证计费精度，不保证阻止同网桥设备之间的二层互访。每 5 秒采样，周期保存约 60 秒，掉电或重载可能丢失少量增量。限速是按字节速率丢包。正式准入只支持访客 IPv4，管理网络和蜂窝侧不全局关闭 IPv6。单 AP 之外的无线网络不受控。规则冲突、分载回开或接口异常可能导致系统恢复普通联网，不能作为持续强制隔离方案。实测后再决定是否部署。
+
+## 免密码接入
+
+在可信网络完成初始化并验证准入后，如需测试免密码接入，在 LuCI 的「网络 → 无线 → 编辑 → 无线安全 → 加密」中选择「无加密（开放网络）」（`none`），保存并应用。若终端记住了原来的安全设置，先忘记该网络再连接。
+
+有用户实测，电脑和手机在「OWE（开放网络）」下连接失败，切换到「无加密」后恢复。两项都无需输入 WiFi 密码，[OWE](https://www.rfc-editor.org/rfc/rfc8110.html) 仍会协商无线链路加密。此结果仅适用于该次测试。使用有密码的热点也可以启用 UFI-Gate。
+
+无加密热点缺少无线链路保护，网页认证无法补上这层加密。请保留 USB 管理连接，避免通过开放 WiFi 在 HTTP 页面输入敏感密码或下载恢复密钥。认证关闭或回滚时，附近设备可能直接联网。
 
 ## 恢复和卸载
 
@@ -60,9 +68,12 @@ nft list table inet ufi_gate
 - APK 卸载用 `apk del ufi-gate`。默认保留 `/etc/ufi-gate` 的业务状态，先备份再升级固件。备份内含私密数据，不要上传至 GitHub。固件 OTA 后侧载 APK 可能需要手工重装。
 - 离线 tar.gz 是独立的备用安装形式。在设备私有临时目录解包、校验后执行 `sh ufi-gate-openwrt/install.sh`。它不登记进 apk，不可与 APK 混装。手动卸载前运行恢复工具，再按 `FILES.sha256` 中的 root/ 清单移除对应程序、菜单、服务文件，保留业务状态和用户配置。
 
+## 在线更新
+
+0.0.1 Alpha 需先手动升级到 2.0.0。升级前保留 USB 管理通道并关闭认证，备份 /etc/ufi-gate 与 /etc/config/ufi_gate。已安装 APK 的用户可直接用正式版发布页的安装命令。旧版 tar 用户按上文先移除旧程序，再安装正式版。
+
+正式版支持「更新管理」检查、每日通知和确认安装。APK 用户由 apk 执行升级，离线包用户由已验签的离线包安装脚本执行升级。安装前必须获取当前及目标版本的签名清单与安装包，两次下载都必须通过校验。不要删除已发布的正式附件。失败时会尝试回装原版，断电、磁盘写入故障和回退本身失败时仍需通过 USB 手动恢复。不要在升级中重启或同时使用系统包管理器。
+
 ## 开发与一键发布
 
-- 共享 Go 与 Web 源码。默认构建维持 UFI-TOOLS，OpenWrt 使用 `-tags openwrt`。完整的 Linux 打包使用 [OpenWrt 25.12.5 SDK](https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/) 的 apk mkpkg。Windows 上可直接使用 `python scripts/build_openwrt.py --version 0.0.1` 构建离线包。默认输出在 `dist/openwrt`。
-- 提交源码和对应版本说明。打开 **Actions → Publish release → Run workflow**。默认选择 `openwrt-alpha`、`0.0.1`，沿用 main.go 的 Android 版本，阅读 `docs/releases/openwrt-v0.0.1-alpha.md`。发布为预发布，不改变 latest 和 Android 版本。下一次预发布递增 OpenWrt 版本，并添加同名说明。
-- 选 `stable` 时填写 UFI-TOOLS 正式版本和随附的 OpenWrt 版本，准备 `docs/releases/vX.Y.Z.md`。工作流沿用现有仓库的 `UPDATE_SIGNING_KEY` 签名，Android 更新清单始终只含原先两种架构。OpenWrt 不安装 Android 更新。
-- 两种渠道都会构建 ARM32/ARM64 JS、OpenWrt ARM64 APK 及备用 tar 包，生成分平台附件表、校验值和两个一键命令。版本标签必须未使用。CI 在独立 Linux 网络命名空间内执行 nft 检查。无需上传 SDK、固件、私钥或本机测试数据。
+在 frontend 运行 npm ci 和 npm run build，使用 Node.js 24。默认 Go 构建为 UFI-TOOLS，OpenWrt 使用 -tags openwrt。发布说明放在 docs/releases/vX.Y.Z.md，GitHub Actions 的 Publish release 只需输入 vX.Y.Z。两个平台共用 UPDATE_SIGNING_KEY，分别发布 update.json 与 update-openwrt.json 及签名。详见 [更新说明](UPDATES.md)。

@@ -7,22 +7,27 @@ cd "$(dirname "$0")"
 }
 for tool in ubus uci ip nft sha256sum; do command -v "$tool" >/dev/null || exit 1; done
 sha256sum -c FILES.sha256
-if [ -e /usr/sbin/ufi-gate ] || [ -e /etc/init.d/ufi-gate ]; then
-    echo 'Existing installation found. Back up /etc/ufi-gate first. Use the same install method to upgrade.'
-    exit 1
+if [ "${1:-}" = "--upgrade" ]; then
+    [ -f /etc/ufi-gate/offline-install ] || exit 1
+else
+    for file in $(find root -type f); do
+        dest=${file#root}
+        if [ -e "$dest" ] && [ "$dest" != /etc/config/ufi_gate ]; then echo "Conflict: $dest"; exit 1; fi
+    done
 fi
 for file in $(find root -type f); do
     dest=${file#root}
-    if [ -e "$dest" ] && [ "$dest" != /etc/config/ufi_gate ]; then echo "Conflict: $dest"; exit 1; fi
-done
-for file in $(find root -type f); do
-    dest=${file#root}
-    [ ! -e "$dest" ] || continue
+    if [ "$dest" = /etc/config/ufi_gate ] && [ -e "$dest" ]; then continue; fi
     mkdir -p "$(dirname "$dest")"
-    cp "$file" "$dest"
+    cp "$file" "$dest.ufi-new"
+    mv -f "$dest.ufi-new" "$dest"
 done
+mkdir -p /etc/ufi-gate
+chmod 700 /etc/ufi-gate
+touch /etc/ufi-gate/offline-install
 chmod 755 /usr/sbin/ufi-gate /usr/sbin/ufi-gate-recover /etc/init.d/ufi-gate
-sh post-install
+sh post-install --offline
+if [ "${1:-}" = "--upgrade" ]; then exit 0; fi
 for i in $(seq 1 15); do
     if [ -s /etc/ufi-gate/setup.token ]; then
         echo 'Setup token (valid for 20 minutes):'
