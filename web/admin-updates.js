@@ -7,14 +7,23 @@ window.createUpdateUI = ({api, esc, stamp, toast, navigate}) => {
   const phases={downloading:'下载中',verified:'校验通过',preparing:'备份中',stopping:'停服中',installing:'安装中',starting:'健康检查中',rolling_back:'恢复旧版本',success:'更新成功',failed:'更新失败',rolled_back:'已恢复旧版本',rollback_failed:'需要手动恢复'};
   const newer=(a,b)=>{if(!/^\d+\.\d+\.\d+$/.test(a||''))return false;const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
   async function perform(fn){if(performing)return;performing=true;try{await fn()}catch(e){toast(e.message)}finally{performing=false}}
+  async function changeMessages(path,body,notice){
+    const buttons=['message-clear','message-delete-read','message-read-all'].map($);
+    buttons.forEach(b=>b.disabled=true);
+    try{
+      await api(path,body);
+      if(notice)toast(notice);
+      await refresh();
+    }finally{buttons.forEach(b=>b.disabled=false)}
+  }
   function mount(){
     $('root').insertAdjacentHTML('beforeend','<button id="message-float" class="message-float" aria-label="打开消息盒子">消息 <span id="message-count">0</span></button><dialog id="message-box" class="message-box"><div class="row between"><h2>消息盒子</h2><button id="message-close">关闭</button></div><div class="row"><select id="message-filter" aria-label="通知筛选"><option value="all">全部消息</option><option value="unread">未读消息</option><option value="updates">版本与更新</option><option value="alerts">设备与异常</option></select><button id="message-read-all">全部已读</button><button id="message-delete-read">删除已读</button><button id="message-clear">清空全部</button></div><div id="message-list"></div></dialog>');
     $('message-float').onclick=()=>perform(async()=>{await refresh();renderMessages();$('message-box').showModal()});
     $('message-close').onclick=()=>$('message-box').close();
     $('message-filter').onchange=e=>{filter=e.target.value;renderMessages()};
-    $('message-read-all').onclick=()=>perform(async()=>{await api('notifications/read',{All:true});await refresh()});
-    $('message-delete-read').onclick=()=>perform(async()=>{if(!await window.ufiAdminUI.confirm('删除所有已读消息？此操作不可恢复。','确认删除'))return;await api('notifications/delete',{Read:true});toast('已删除已读消息');await refresh()});
-    $('message-clear').onclick=()=>perform(async()=>{if(!await window.ufiAdminUI.confirm('确认清空所有消息？此操作不可恢复。','确认清空'))return;await api('notifications/delete',{All:true});toast('已清空所有消息');await refresh()});
+    $('message-read-all').onclick=()=>perform(async()=>{await changeMessages('notifications/read',{All:true})});
+    $('message-delete-read').onclick=()=>perform(async()=>{if(!await window.ufiAdminUI.confirm('删除所有已读消息？此操作不可恢复。','确认删除'))return;await changeMessages('notifications/delete',{Read:true},'已删除已读消息')});
+    $('message-clear').onclick=()=>perform(async()=>{if(!await window.ufiAdminUI.confirm('确认清空所有消息？此操作不可恢复。','确认清空'))return;await changeMessages('notifications/delete',{All:true},'已清空所有消息')});
   }
   function renderMessages(){
     if(!$('message-list'))return;
@@ -36,7 +45,7 @@ window.createUpdateUI = ({api, esc, stamp, toast, navigate}) => {
     $('update-latest').textContent=r.version||'尚未检查';
     $('update-checked').textContent=stamp(r.checked);
     $('update-status').textContent=(update.checking?'正在检查 GitHub…\n':'')+(s.phase?(phases[s.phase]||s.phase)+'：'+s.message+'\n':'')+(r.error?'检查提示：'+r.error:(!newer(r.version,update.current)&&r.version?'当前服务已是此发布渠道的最新版本。':''));
-    $('update-notes').innerHTML=window.DOMPurify?DOMPurify.sanitize(marked.parse(r.notes||'检查更新后显示版本说明。')):marked.parse(r.notes||'检查更新后显示版本说明。');
+    $('update-notes').innerHTML=DOMPurify.sanitize(marked.parse(r.notes||'检查更新后显示版本说明。'));
     $('update-check').disabled=update.checking||active;
     $('update-install').disabled=active||update.checking||!update.signatureReady||!!r.error||!r.manifest||!newer(r.version,update.current);
     $('update-install').textContent=active?'更新进行中…':'安装已验证的新版本';
@@ -45,6 +54,10 @@ window.createUpdateUI = ({api, esc, stamp, toast, navigate}) => {
   async function renderUpdates(){
     update=await api('update');
     $('view').innerHTML='<article class="card" id="update-panel"><h2>更新管理</h2><div class="update-facts"><p>当前服务 <strong id="update-current"></strong></p><p>最新正式版本 <strong id="update-latest"></strong></p><p>上次检查 <span id="update-checked"></span></p></div><div class="row"><button id="update-check" class="primary">检查更新</button><button id="update-install">安装已验证的新版本</button><a id="update-release" target="_blank" rel="noopener noreferrer" hidden>版本说明与下载</a></div><p class="note">更新会短暂停服并关闭认证，保留管理员、设备、配额、流量和自定义图片。安装后请重新登录，确认状态后手动开启认证。关闭浏览器不会取消已提交的更新。</p><pre id="update-status" role="status" aria-live="polite"></pre><div class="checks"><label><input id="update-auto" type="checkbox" '+(update.autoCheck?'checked':'')+'>每天自动检查并通知（安装仍需手动确认）</label></div><button id="update-save">保存检查设置</button><h3>版本说明</h3><div id="update-notes" class="update-notes"></div></article>';
+    const hint=document.createElement('p');
+    hint.className='note';
+    hint.textContent='优先直连 GitHub，连接失败时尝试 gh-proxy.com 等镜像。仅安装签名和哈希校验通过的更新。'+(document.documentElement.dataset.platform==='openwrt'?' 请先关闭认证并保留 USB 管理连接。安装前会同时下载当前版本的回退包。':'');
+    $('update-status').after(hint);
     renderUpdateStatus();
     $('update-check').onclick=()=>perform(async()=>{ $('update-check').disabled=true;await api('update/check',{});await refresh()});
     $('update-save').onclick=()=>perform(async()=>{await api('update/settings',{AutoCheck:$('update-auto').checked});toast('检查设置已保存')});

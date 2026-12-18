@@ -61,3 +61,106 @@
 @media(max-width:380px){.admin-page .metrics,.admin-page .about-grid{grid-template-columns:minmax(0,1fr)}.admin-page .card{padding:16px}.admin-page .ring-row{justify-content:center}.admin-page .badge{letter-spacing:1px}}
 @media(max-height:480px){.admin-page .sidebar{padding-top:8px}.admin-page .brand{padding-bottom:8px}.admin-page .brand small{display:none}.admin-page .sidebar footer{font-size:10px;padding-top:4px}.admin-page #logout{margin-top:2px}.admin-page dialog{padding:16px}}
 @media(prefers-reduced-motion:reduce){.admin-page *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Shared UFI-Gate 2 interface. Public pages do not require the React bundle. */
+:root,:root[data-theme=light]{
+ --ink:#191b20;--bg:#f5f6f8;--card:#fff;--muted:#636b79;--line:#e4e7eb;--chip-bg:#eff1f5;
+ --blue:#246ae8;--good:#04765c;--orange:#945900;--bad:#b5293d;--shadow:0 2px 5px #151c2a04,0 1px 2px #151c2a06;
+ color-scheme:light;color:var(--ink);background:var(--bg);font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif
+}
+:root[data-theme=dark]{
+ --ink:#f3f4f6;--bg:#101114;--card:#1b1d21;--muted:#a5acb8;--line:#303339;--chip-bg:#272a30;
+ --blue:#78aaff;--good:#69d7b2;--bad:#ff9aa9;--orange:#fbba67;--shadow:none;color-scheme:dark
+}
+body{background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
+button,input,select,textarea,.button{border-radius:12px;line-height:1.4}
+button{min-height:40px;font-size:14px;font-weight:550}
+input:not([type=checkbox]):not([type=file]):not([type=color]),select,textarea{background:var(--chip-bg);border:1px solid transparent;color:var(--ink);padding:12px 13px}
+input:not([type=checkbox]):focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px;box-shadow:none}
+input[readonly]{color:var(--muted)!important}
+button.primary,button.toggle{background:var(--ink);border-color:transparent;color:var(--card);border-radius:999px}
+button.primary:hover,button.toggle:hover{filter:brightness(.91)}
+.card,dialog,.message-item,.admin-page .pt-editor aside{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);backdrop-filter:none}
+h1,h2,h3,strong{letter-spacing:-.02em}
+h2{font-size:18px}
+h3{font-size:15px}
+.badge{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:550}
+.admin-page .sidebar{background:var(--card);border-color:var(--line);backdrop-filter:none}
+.admin-page .nav{gap:3px}
+.admin-page .nav button{color:var(--muted);font-size:14px;min-height:41px;padding:9px 13px;font-weight:500}
+.admin-page .nav button:hover{background:var(--chip-bg);color:var(--ink);box-shadow:none}
+.admin-page .nav button.active{background:color-mix(in srgb,var(--blue) 9%,var(--card));color:var(--blue);font-weight:650;box-shadow:none}
+.nav button.active:before{display:none}
+.nav [data-nav=auth],.nav [data-nav=push]{margin-top:10px}
+.topbar{margin-bottom:24px}
+.topbar h1{font-size:28px;letter-spacing:-.04em;margin:4px 0}
+.topbar .muted{font-size:13px}
+.topbar .badge{color:var(--muted)}
+.topbar .row button{border-radius:24px}
+.admin-page .message-float{background:var(--ink);color:var(--card);padding:10px 17px;box-shadow:0 4px 16px #0002}
+.admin-page .message-float span{background:var(--card);color:var(--ink)}
+.admin-page .notice,.admin-page .help{border-radius:14px;background:color-mix(in srgb,var(--orange) 10%,var(--card));color:var(--orange)}
+.admin-page .tag{background:var(--chip-bg);color:var(--muted)}
+.admin-page .tag.online,.admin-page .tag.allow{background:color-mix(in srgb,var(--good) 12%,var(--card));color:var(--good)}
+.admin-page .tag.blocked,.admin-page .tag.deny,.admin-page .tag.quota{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
+.admin-page .tag.limited,.admin-page .tag.pending{background:color-mix(in srgb,var(--orange) 12%,var(--card));color:var(--orange)}
+.admin-page .device .actions button,.admin-page .tabs button{border-radius:24px}
+.admin-page .form-grid{gap:2px 22px}
+.admin-page .settings-actions{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.admin-page .pt-canvas{border-radius:16px}
+.admin-page .pt-item,.admin-page .pt-protected{color-scheme:light;--card:white;--ink:#18202e;--muted:#495362;--chip-bg:#eef1f6}
+.admin-page .topbar .mobile-menu{border-radius:12px}
+.admin-page .nav-close svg{margin:auto}
+.admin-page .topbar .row{flex-wrap:wrap}
+.admin-page .update-notes pre,.admin-page pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.quick-nav{display:none}
+.auth-shell{min-height:100vh;min-height:100dvh;align-content:center}
+.auth-card{padding:34px;box-shadow:0 12px 45px #1019260a}
+.auth-card h1{font-size:26px;line-height:1.35}
+.auth-card .custom-logo{height:48px;margin-bottom:22px}
+.auth-card .custom-logo img{max-height:48px}
+.auth-card .primary{min-height:46px}
+.auth-card .tabs{background:var(--chip-bg);border:0;padding:4px;border-radius:14px}
+.auth-card .tabs button{flex:1;min-width:fit-content;color:var(--muted);font-size:13px;border-radius:11px}
+.auth-card .tabs button.active{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.guest-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.guest-head .logo.custom-logo{margin:0;min-width:0;display:flex;flex:1}
+.guest-head .custom-logo img{min-width:0;object-position:left}
+.guest-modes{display:flex;flex:none;border-radius:16px;padding:3px;background:var(--chip-bg)}
+.guest-modes button{display:grid;place-items:center;width:42px;min-height:40px;padding:0;border:0;background:transparent;color:var(--muted);box-shadow:none}
+.guest-modes button:hover{color:var(--ink)}
+.guest-modes button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px #0001;color:var(--blue)}
+.guest-modes button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.guest-page:not(.pt-active){background:radial-gradient(ellipse at 50% 0%,#fff,transparent 65%),var(--bg)}
+.guest-page:not(.pt-active) .auth-card{box-shadow:0 16px 60px #171b260b;border-radius:26px}
+:root[data-theme=dark] .guest-page{
+ --card:#17181b;--ink:#fafafa;--line:#323338;--muted:#a4a5ad;--chip-bg:#242529;
+ --bad:#ff909c;--good:#76e3bd;--blue:#87b5ff;--shadow:none
+}
+:root[data-theme=dark] .guest-page:not(.pt-active){background:radial-gradient(ellipse at 50% 0%,#1c1e25,transparent 60%),#090a0c}
+:root[data-theme=dark] .guest-page:not(.pt-active) .auth-card{border-color:#ffffff18;box-shadow:0 22px 74px #0004}
+:root[data-theme=dark] .guest-page:not(.pt-active) .auth-card .primary{background:#f9fafb;color:#111317}
+:root[data-theme=dark] .guest-page .tabs button.active,:root[data-theme=dark] .guest-modes button[aria-pressed=true]{background:#3a3b41}
+:root[data-theme=dark] .guest-page .success-icon{color:var(--good);background:#14362e}
+.guest-page .auth-card a,.guest-page .badge{color:var(--blue)}
+.guest-page .badge{letter-spacing:.15em}
+.guest-page .help{background:var(--chip-bg);color:var(--ink)}
+.guest-page .auth-card .button{background:transparent;border:none;font-size:13px}
+.guest-page.pt-active .auth-card .primary{background:var(--pt-accent);color:var(--pt-ink)}
+.guest-page .footnote{color:var(--muted)}
+@media(max-width:767px){
+ .admin-page .nav button{min-height:46px}
+ .admin-page .topbar h1{font-size:24px}
+ .admin-page .topbar{margin-bottom:16px}
+ .admin-page .main{padding:16px 14px calc(118px + env(safe-area-inset-bottom,0px))}
+ .admin-page .message-float{top:max(16px,env(safe-area-inset-top));right:16px;bottom:auto;padding:7px 12px;min-height:36px;font-size:12px;position:absolute}
+ .quick-nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;inset-inline:0;background:var(--card);border-top:1px solid var(--line);z-index:76;padding:5px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+ .quick-nav button{background:transparent;display:grid;place-items:center;align-content:center;gap:2px;padding:4px;border:none;color:var(--muted);font-size:11px;min-height:48px}
+ .quick-nav button.active{color:var(--blue)}
+ .quick-nav svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none}
+ .admin-page .toast{z-index:101}
+ .auth-card{padding:24px}
+ .auth-shell{padding:18px 14px}
+ .auth-card input,.auth-card select,.auth-card textarea{font-size:16px}
+}
