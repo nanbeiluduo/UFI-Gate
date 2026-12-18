@@ -5,9 +5,19 @@ on:
   # 不再监听 push.tags，避免本 workflow push tag 后又把自己触发一次。
   workflow_dispatch:
     inputs:
-      version:
-        description: '要发布的版本号，例如 1.2.0（可带可不带 v/V 前缀）'
+      channel:
+        description: '默认发布 OpenWrt 预览版，不改变现有正式版 latest'
+        type: choice
+        options: [openwrt-alpha, stable]
+        default: openwrt-alpha
+      openwrt_version:
+        description: 'OpenWrt Alpha 版本 X.Y.Z'
+        type: string
+        default: '0.0.1'
         required: true
+      version:
+        description: 'UFI-TOOLS 正式发版必填，预览版自动沿用 main.go 版本'
+        required: false
         type: string
       branch:
         description: '从哪个分支切版（默认 main）'
@@ -19,13 +29,16 @@ permissions:
   contents: write # 用于 push tag 和创建 release
 
 concurrency:
-  group: release-${{ inputs.version }}
+  group: release-${{ inputs.branch }}
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
+    env:
+      WRT_VERSION: ${{ inputs.openwrt_version }}
+      CHANNEL: ${{ inputs.channel }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,12 +59,19 @@ jobs:
         run: |
           set -euo pipefail
           raw="$INPUT_VERSION"
+          [[ "$WRT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          if [[ "$CHANNEL" == openwrt-alpha ]]; then
+            raw=$(sed -n 's/^const version = "\([^"]*\)".*/\1/p' main.go)
+          fi
           version="$(echo "$raw" | sed -E 's/^[vV]//')"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::版本号必须是 X.Y.Z，got '$raw'"
             exit 1
           fi
           tag="v$version"
+          if [[ "$CHANNEL" == openwrt-alpha ]]; then
+            tag="openwrt-v$WRT_VERSION-alpha"
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ ! -f "docs/releases/${tag}.md" ]]; then
@@ -115,6 +135,14 @@ jobs:
           node tests/remote-approval-ui-test.cjs
           node tests/network-ui-test.cjs
 
+      - name: Build OpenWrt, verify installation and render both download commands
+        env:
+          RELEASE_VERSION: ${{ steps.ver.outputs.version }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          bash scripts/openwrt-ci.sh "$WRT_VERSION"
+          python3 scripts/release_notes.py --repo "$GITHUB_REPOSITORY" --tag "$TAG" --android "$RELEASE_VERSION" --wrt "$WRT_VERSION" --notes "docs/releases/$TAG.md"
+
       - name: Execute ARM32 and ARM64 tests under QEMU
         run: |
           sudo apt-get update -qq
@@ -127,6 +155,7 @@ jobs:
           qemu-aarch64 dist/ufi-gate-arm64 -h
 
       - name: Update README and version constant for release
+        if: inputs.channel == 'stable'
         env:
           RELEASE_VERSION: ${{ steps.ver.outputs.version }}
         run: |
@@ -135,15 +164,17 @@ jobs:
           git diff --stat README.md main.go || true
 
       - name: Commit and push README back to branch
+        if: inputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ inputs.branch }}
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add README.md main.go
-          branch="${{ inputs.branch || 'main' }}"
+          branch="$RELEASE_BRANCH"
           if git diff --cached --quiet; then
             echo "README and version already up to date"
           else
@@ -158,6 +189,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "$TAG"
           git push origin "$TAG"
 
@@ -175,7 +208,7 @@ jobs:
           gh release create "$tag" \
             --verify-tag \
             --title "UFI-Gate $tag" \
-            --notes-file "docs/releases/${tag}.md" \
+            --notes-file dist/release.md \
             --draft
           gh release upload "$tag" \
             "dist/UFI-Gate-${version}-arm32.js" \
@@ -185,7 +218,12 @@ jobs:
             "dist/UFI-Gate-${version}-arm64-update.tar.gz" \
             dist/update.json dist/update.json.sig \
             dist/build-info.json \
+            dist/openwrt/*.apk dist/openwrt/*.tar.gz \
             dist/SHA256SUMS
+          if [[ "$CHANNEL" == openwrt-alpha ]]; then
+            gh release edit "$tag" --draft=false --prerelease --latest=false
+            exit 0
+          fi
           # 发布维护版旧 tag 时不能把 latest 往回拉。
           previous=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)
           latest=$(python3 - "$version" "$previous" <<'PY'

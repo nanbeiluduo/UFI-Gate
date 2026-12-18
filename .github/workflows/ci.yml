@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -63,6 +63,13 @@ jobs:
           node tests/remote-approval-ui-test.cjs
           node tests/network-ui-test.cjs
           node tests/recovery-ui-test.cjs
+
+      - name: Build and test OpenWrt Alpha
+        run: |
+          bash scripts/openwrt-ci.sh 0.0.1
+          android=$(python3 -c 'import json; print(json.load(open("dist/build-info.json"))["version"])')
+          python3 scripts/release_notes.py --repo "$GITHUB_REPOSITORY" --tag openwrt-v0.0.1-alpha --android "$android" --wrt 0.0.1 --notes docs/releases/openwrt-v0.0.1-alpha.md
+          grep -F 'https://gh-proxy.com/https://github.com/' dist/release.md >/dev/null
 
       - name: Execute ARM32 and ARM64 tests under QEMU
         run: |
