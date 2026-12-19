@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build static ARM32/ARM64 installers with Go 1.24+."""
 import argparse, base64, gzip, hashlib, io, json, os, pathlib, re, subprocess, tarfile
-root = pathlib.Path(__file__).resolve().parent
+root = pathlib.Path(__file__).resolve().parents[1]
+arm = root / "packaging" / "arm"
 parser = argparse.ArgumentParser()
 parser.add_argument('--go', default='go', help='Go executable')
 parser.add_argument('--out', default=str(root / 'dist'))
 parser.add_argument('--arch', choices=['all', 'arm32', 'arm64'], default='all')
-parser.add_argument('--version', default=None, help='Version string (overrides main.go const version)')
+parser.add_argument('--version', default=None, help='Version string (overrides backend/main.go const version)')
 parser.add_argument('--require-signature', action='store_true', help='Refuse unsigned production releases')
 args = parser.parse_args()
 out = pathlib.Path(args.out).resolve()
@@ -14,7 +15,7 @@ out.mkdir(parents=True, exist_ok=True)
 if args.version:
     version = args.version
 else:
-    version = re.search(r'const version = "([^"]+)"', (root / 'main.go').read_text(encoding='utf-8')).group(1)
+    version = re.search(r'const version = "([^"]+)"', (root / 'backend' / 'main.go').read_text(encoding='utf-8')).group(1)
 if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
     raise SystemExit('Version must be X.Y.Z')
 public_key = ''
@@ -30,16 +31,16 @@ for arch in targets:
     if arch == 'arm32':
         env['GOARM'] = '7,softfloat'
     binary = out / f'ufi-gate-{arch}'
-    subprocess.run([args.go, 'build', '-mod=vendor', '-buildvcs=false', '-trimpath', f'-ldflags=-s -w -buildid= -X main.releaseVersion={version} -X main.updatePublicKey={public_key}', '-o', str(binary), '.'], cwd=root, env=env, check=True)
+    subprocess.run([args.go, 'build', '-mod=vendor', '-buildvcs=false', '-trimpath', f'-ldflags=-s -w -buildid= -X main.releaseVersion={version} -X main.updatePublicKey={public_key}', '-o', str(binary), './backend'], cwd=root, env=env, check=True)
     data = binary.read_bytes()
     packed = gzip.compress(data, compresslevel=9, mtime=0)
-    text = (root / 'plugin.template.js').read_text(encoding='utf-8')
+    text = (arm / 'plugin.template.js').read_text(encoding='utf-8')
     substitutions = {
         '@@VERSION@@': version, '@@ARCH@@': arch,
         '@@PAYLOAD@@': base64.b64encode(packed).decode(),
         '@@SHA256@@': hashlib.sha256(data).hexdigest(),
-        '@@SERVICE@@': json.dumps((root / 'service.sh').read_text(encoding='utf-8'), ensure_ascii=False),
-        '@@RECOVER@@': json.dumps((root / 'emergency-recover.sh').read_text(encoding='utf-8'), ensure_ascii=False),
+        '@@SERVICE@@': json.dumps((arm / 'service.sh').read_text(encoding='utf-8'), ensure_ascii=False),
+        '@@RECOVER@@': json.dumps((arm / 'emergency-recover.sh').read_text(encoding='utf-8'), ensure_ascii=False),
     }
     for key, value in substitutions.items():
         text = text.replace(key, value)
@@ -50,7 +51,7 @@ for arch in targets:
     update_name = f'UFI-Gate-{version}-{arch}-update.tar.gz'
     tar_bytes = io.BytesIO()
     with tarfile.open(fileobj=tar_bytes, mode='w', format=tarfile.USTAR_FORMAT) as archive:
-        for name, content in [('ufi-gate', data), ('service.sh', (root / 'service.sh').read_bytes().replace(b'\r\n', b'\n')), ('emergency-recover.sh', (root / 'emergency-recover.sh').read_bytes().replace(b'\r\n', b'\n'))]:
+        for name, content in [('ufi-gate', data), ('service.sh', (arm / 'service.sh').read_bytes().replace(b'\r\n', b'\n')), ('emergency-recover.sh', (arm / 'emergency-recover.sh').read_bytes().replace(b'\r\n', b'\n'))]:
             entry = tarfile.TarInfo(name)
             entry.size, entry.mode, entry.mtime = len(content), 0o700, 0
             archive.addfile(entry, io.BytesIO(content))

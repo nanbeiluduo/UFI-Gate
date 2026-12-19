@@ -76,4 +76,4 @@ nft list table inet ufi_gate
 
 ## 开发与一键发布
 
-在 frontend 运行 npm ci 和 npm run build，使用 Node.js 24。默认 Go 构建为 UFI-TOOLS，OpenWrt 使用 -tags openwrt。发布说明放在 docs/releases/vX.Y.Z.md，GitHub Actions 的 Publish release 只需输入 vX.Y.Z。两个平台共用 UPDATE_SIGNING_KEY，分别发布 update.json 与 update-openwrt.json 及签名。详见 [更新说明](UPDATES.md)。
+在 frontend 运行 npm ci 和 npm run build，使用 Node.js 24。在仓库根目录使用 `go build -mod=vendor -tags openwrt -o dist/ufi-gate-openwrt ./backend` 编译 OpenWrt 服务。使用 `python3 scripts/build_openwrt.py` 构建离线包，生成 APK 时通过 `--apk` 指定 SDK 的宿主机 apk 工具。发布说明放在 docs/releases/vX.Y.Z.md，GitHub Actions 的 Publish release 只需输入 vX.Y.Z。两个平台共用 UPDATE_SIGNING_KEY，分别发布 update.json 与 update-openwrt.json 及签名。详见 [更新说明](UPDATES.md)。

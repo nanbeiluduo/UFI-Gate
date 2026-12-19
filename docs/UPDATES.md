@@ -35,7 +35,7 @@
 | `update-status.json` / `update-journal.json` | 可查看的任务进度 / 中断恢复记录 |
 | `update.log` / `release-cache.json` | 更新进程日志 / 最近检查结果 |
 
-更新包不会携带用户配置、管理员凭证、设备记录或自定义图片。失败的暂存目录可能保留用于排查；不要在更新过程中手动删除这些文件。`kick.go` 等源码不部署到设备，服务代码由二进制整体替换。
+更新包不会携带用户配置、管理员凭证、设备记录或自定义图片。失败的暂存目录可能保留用于排查；不要在更新过程中手动删除这些文件。`backend/` 中的 Go 源码不部署到设备，服务代码由二进制整体替换。
 
 ## 消息盒子与外部推送
 
@@ -64,7 +64,7 @@ go run -mod=vendor ./tools/update-sign --generate D:\Desktop\UFI-Gate-update-key
 
 ## GitHub Actions 与附件
 
-进入 Actions → Publish release，选择要发布的分支并只填版本号，例如 `v2.0.0`。工作流读取 `docs/releases/v2.0.0.md`，更新 README 和 main.go，测试、打包并创建同名标签。请保留 1.2.3 正式版使用的 `UPDATE_SIGNING_KEY`。工作流会核对公开的 1.2.3 验签公钥，不符时停止发布。
+进入 Actions → Publish release，选择要发布的分支并只填版本号，例如 `v2.0.0`。工作流读取 `docs/releases/v2.0.0.md`，更新 README 和 `backend/main.go`，测试、打包并创建同名标签。请保留 1.2.3 正式版使用的 `UPDATE_SIGNING_KEY`。工作流会核对公开的 1.2.3 验签公钥，不符时停止发布。
 
 一次正式发布包含以下文件。
 
@@ -85,4 +85,4 @@ CI 使用临时测试密钥验证完整构建，不使用正式私钥。发布�
 
 OpenWrt 安装时按原有安装方式选择 APK 或离线包。请先关闭认证，保持 USB 管理连接。如果无法获取并验证当前版本的回退包，服务不会停止。新服务启动或版本检查失败时，更新器会尝试重装回退包。断电等异常中断仍可能需要人工处理。详见 [OpenWrt 升级步骤](OPENWRT.md#在线更新)。
 
-本地修改界面后在 frontend 运行 npm ci 和 npm run build，再回仓库根目录执行 Go 测试与 build.py。安装器超过 5 MiB 时工作流给出提示。
+本地修改界面后在 frontend 运行 npm ci 和 npm run build，再回仓库根目录执行 Go 测试与 `python3 scripts/build.py`。安装器超过 5 MiB 时工作流给出提示。

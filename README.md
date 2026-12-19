@@ -119,16 +119,16 @@ ARM32 使用 `GOARCH=arm GOARM=7,softfloat CGO_ENABLED=0`，不依赖设备的�
 sh /data/ufi-gate/service.sh recover
 ```
 
-如服务二进制不可执行，可使用仓库内 [emergency-recover.sh](emergency-recover.sh)。恢复操作只移除本插件的 `UFIG_` 链和接入，不清空全局防火墙。建议首次启用前准备恢复通道。
+如服务二进制不可执行，可使用仓库内 [emergency-recover.sh](packaging/arm/emergency-recover.sh)。恢复操作只移除本插件的 `UFIG_` 链和接入，不清空全局防火墙。建议首次启用前准备恢复通道。
 
 ## 开发与构建
 
-Go 1.24 或更新版本、Python 3；Go 依赖已 vendored。
+在仓库根目录运行以下命令。需要 Go 1.24 或更新版本和 Python 3，Go 依赖已随仓库提供。仓库已包含编译好的网页资源。修改前端后，请先在 `frontend/` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 和 `npm run build`，再回到根目录构建。
 
 ```sh
 go test -mod=vendor -race ./...
 go vet -mod=vendor ./...
-python3 build.py --arch all --go /path/to/go
+python3 scripts/build.py --arch all --go /path/to/go
 ```
 
 默认同时构建 ARM32 与 ARM64；可通过 `--arch arm32` 或 `--arch arm64` 单独构建。
@@ -138,7 +138,7 @@ python3 build.py --arch all --go /path/to/go
 本地 UI 演示不操作防火墙：
 
 ```sh
-go build -mod=vendor -buildvcs=false -o ufi-gate-demo ./
+go build -mod=vendor -buildvcs=false -o ufi-gate-demo ./backend
 ./ufi-gate-demo --demo --dir ./demo-state
 ```
 
@@ -186,23 +186,19 @@ node tests/ui-test.cjs
 
 | 路径 | 内容 |
 | --- | --- |
-| `main.go` | 服务 API、账户、认证、配额、审批、推送与远程踢人 |
-| `management.go` | 管理员重置、本地控制通道、多管理员设备权限与独立限速策略 |
-| `branding.go` | 自定义 Logo 校验、网站图标输出与默认图标回退 |
-| `firewall.go` / `dns.go` | IPv4 准入、流量计数、限速、管理员设备访问规则、DNS 与域名规则 |
-| `web/` | 管理后台与访客认证页，包含 Logo 设置、管理员设备管理和独立限速操作 |
-| `plugin.template.js` | UFI-TOOLS 插件与内嵌服务安装器模板，包含管理员重置确认入口 |
-| `service.sh` | 服务常驻、开机启动、停止与卸载 |
-| `emergency-recover.sh` | 紧急恢复网络脚本 |
-| `main_test.go` / `management_test.go` / `branding_test.go` | 核心逻辑、管理员重置与权限、独立限速及 Logo 功能测试 |
-| `tests/` | 浏览器交互与安装器测试 |
-| `build.py` | 编译 ARM32 / ARM64 服务并生成单文件插件安装包 |
-| `scripts/` | Release 源码打包、安装包校验与 SHA-256 校验清单生成 |
-| `.github/workflows/` | CI 检查、双架构构建、QEMU 测试与 Release 自动发布 |
+| [backend/](backend/) | ARM 和 OpenWrt 共用的 Go 服务与单元测试，入口为 [main.go](backend/main.go) |
+| [backend/web/](backend/web/) | 随服务嵌入的管理后台、访客门户和安装引导，含编译产物 `ui/` |
+| [frontend/](frontend/) | HeroUI 工作台、仪表盘及前端构建配置 |
+| [packaging/arm/](packaging/arm/) | UFI-TOOLS 安装器模板、服务守护和紧急恢复脚本 |
+| [packaging/openwrt/](packaging/openwrt/) | OpenWrt 安装脚本、procd 服务与 LuCI 入口 |
+| [scripts/](scripts/) | [ARM 构建](scripts/build.py)、[OpenWrt 构建](scripts/build_openwrt.py)、源码打包与发布校验 |
+| [tests/](tests/) | 浏览器、安装器及官网演示测试 |
+| [tools/update-sign/](tools/update-sign/) | 更新清单签名与验签 |
+| [.github/workflows/](.github/workflows/) | CI 检查、多平台构建、QEMU 测试与 Release 发布 |
 | `docs/` | 安装指南、功能说明、测试记录与版本发布说明 |
 | `site/` | 官网与交互演示的静态页面，由 GitHub Actions 发布到 GitHub Pages |
 
-GitHub Actions 自动运行 Go 测试、静态与语法检查、双架构构建、安装器校验及 QEMU 测试。浏览器交互测试目前需单独运行。
+GitHub Actions 自动运行 Go 测试、静态与语法检查、浏览器回归、多平台构建、安装器校验及 QEMU 测试。
 
 ## 联系
 

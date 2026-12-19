@@ -47,7 +47,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           python3 scripts/update_readme.py "$version"
-          sed -i -E 's/^const version = "[^"]*"/const version = "'"$version"'"/' main.go
+          sed -i -E 's/^const version = "[^"]*"/const version = "'"$version"'"/' backend/main.go
 
       - name: Check signing key continuity with 1.2.3
         env:
@@ -87,25 +87,25 @@ jobs:
         run: |
           go test -mod=vendor -race ./...
           go vet -mod=vendor ./...
-          node --check web/portal-theme.js
-          node --check web/portal-designer.js
+          node --check backend/web/portal-theme.js
+          node --check backend/web/portal-designer.js
           node --check tests/portal-theme-ui-test.cjs
-          node --check web/admin.js
-          node --check web/admin-ui.js
+          node --check backend/web/admin.js
+          node --check backend/web/admin-ui.js
           node --check tests/admin-layout-ui-test.cjs
-          node --check web/admin-updates.js
-          node --check web/admin-access.js
-          node --check web/recovery.js
-          node --check web/portal.js
-          sh -n service.sh
-          sh -n emergency-recover.sh
+          node --check backend/web/admin-updates.js
+          node --check backend/web/admin-access.js
+          node --check backend/web/recovery.js
+          node --check backend/web/portal.js
+          sh -n packaging/arm/service.sh
+          sh -n packaging/arm/emergency-recover.sh
 
       - name: Build release attachments
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           RELEASE_VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          python3 build.py --out dist --version "$RELEASE_VERSION" --require-signature
+          python3 scripts/build.py --out dist --version "$RELEASE_VERSION" --require-signature
           unset UPDATE_SIGNING_KEY
           node --check "dist/UFI-Gate-${{ steps.ver.outputs.version }}-arm32.js"
           node --check "dist/UFI-Gate-${{ steps.ver.outputs.version }}-arm64.js"
@@ -116,7 +116,7 @@ jobs:
         run: |
           npm install --no-save playwright@1.62.1
           npx playwright install --with-deps chromium
-          go build -mod=vendor -buildvcs=false -o ufi-gate-demo .
+          go build -mod=vendor -buildvcs=false -o ufi-gate-demo ./backend
           node tests/portal-theme-ui-test.cjs
           node tests/admin-layout-ui-test.cjs
           node tests/update-ui-test.cjs
@@ -144,9 +144,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y qemu-user
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7,softfloat go test -mod=vendor -c -o dist/tests-arm32 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7,softfloat go test -mod=vendor -c -o dist/tests-arm32 ./backend
           qemu-arm dist/tests-arm32 -test.v
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -mod=vendor -c -o dist/tests-arm64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -mod=vendor -c -o dist/tests-arm64 ./backend
           qemu-aarch64 dist/tests-arm64 -test.v
           qemu-arm dist/ufi-gate-arm32 -h
           qemu-aarch64 dist/ufi-gate-arm64 -h
@@ -160,7 +160,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md main.go web/ui
+          git add README.md backend/main.go backend/web/ui
           branch="$RELEASE_BRANCH"
           if git diff --cached --quiet; then
             echo "README and version already up to date"
