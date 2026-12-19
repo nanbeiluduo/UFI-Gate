@@ -28,12 +28,12 @@
 ## 文件
 
 - `UFI-Gate-1.0.1-arm32.js` / `UFI-Gate-1.0.1-arm64.js`：直接导入宿主的安装插件，内嵌压缩后的静态 ARM32 / ARM64 Go 服务。安装不需联网下载运行时。
-- `main.go / firewall.go / dns.go`：守护服务、API、认证、推送、防火墙和 DNS。
-- `web/`：独立管理后台与认证页，Fluent / WinUI 3 视觉，支持浅色/深色和移动端。
-- `service.sh`：常驻 supervisor、开机接入、停止与卸载。
-- `emergency-recover.sh`：紧急网络恢复。
-- `main_test.go / tests/ui-test.cjs`：逻辑与浏览器集成测试。
-- `build.py / plugin.template.js / vendor/`：可离线复现构建所需源码；构建需要 Go 1.24 或更新版本。
+- `backend/main.go / backend/firewall.go / backend/dns.go`：守护服务、API、认证、推送、防火墙和 DNS。
+- `backend/web/`：独立管理后台与认证页，支持跟随系统、浅色和深色模式。HeroUI 工作台的源码在 `frontend/`。
+- `packaging/arm/service.sh`：常驻 supervisor、开机接入、停止与卸载。
+- `packaging/arm/emergency-recover.sh`：紧急网络恢复。
+- `backend/main_test.go / tests/ui-test.cjs`：逻辑与浏览器集成测试。
+- `scripts/build.py / packaging/arm/plugin.template.js / vendor/`：可离线复现构建所需源码；构建需要 Go 1.24 或更新版本。
 
 ## 实现与边界
 
@@ -143,7 +143,7 @@ sh /data/ufi-gate/service.sh status
 sh /data/ufi-gate/service.sh uninstall
 ```
 
-如二进制无法执行，可运行源码包内的 `emergency-recover.sh` 删除 UFIG_ 跳转。常规清理只移除本插件命名的链和跳转，不清空 Android 或其他插件的全局防火墙。通过网闸的转发流量会返回 Android 原有 FORWARD 规则继续接受检查，不覆盖宿主或其他插件的限制。开机接入在 `/sdcard/ufi_tools_boot.sh` 添加一行带 `ufi-gate-boot-v1` 标记的命令，停止/卸载只去掉这一行。
+如二进制无法执行，可运行源码包内的 `packaging/arm/emergency-recover.sh` 删除 UFIG_ 跳转。常规清理只移除本插件命名的链和跳转，不清空 Android 或其他插件的全局防火墙。通过网闸的转发流量会返回 Android 原有 FORWARD 规则继续接受检查，不覆盖宿主或其他插件的限制。开机接入在 `/sdcard/ufi_tools_boot.sh` 添加一行带 `ufi-gate-boot-v1` 标记的命令，停止/卸载只去掉这一行。
 
 宿主保存“停用”或删除插件后，守护服务每 30 秒查询本机插件配置，成功确认后恢复网络并退出。若宿主接口改变/不可达，无法保证从宿主列表停用会被识别，请使用独立后台开关或 Root 恢复命令。重新启用插件后需在安装器启动服务，并在后台重新开启认证。
 
@@ -165,10 +165,10 @@ sh /data/ufi-gate/service.sh uninstall
 ```sh
 go test -race ./...
 go vet ./...
-python3 build.py --go /path/to/go --out ./dist
+python3 scripts/build.py --go /path/to/go --out ./dist
 
 # 在开发机本地运行 UI 与逻辑演示，不写系统防火墙
-go build -buildvcs=false -o ufi-gate-demo .
+go build -buildvcs=false -o ufi-gate-demo ./backend
 ./ufi-gate-demo --demo --dir ./demo-state
 
 # 开发机安装 Playwright 浏览器后，运行自动 UI 测试（会自己启动 demo 服务）

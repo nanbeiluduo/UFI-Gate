@@ -32,7 +32,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  // Load the actual plugin UI with a mocked host Root bridge.
  const commands=[];
  await page.exposeFunction('runShellWithRoot',async command=>{commands.push(command);if(command.endsWith('--reset-admin'))return {success:true,content:execFileSync(binary,['--dir',state,'--reset-admin'],{encoding:'utf8'})};if(command.includes('setup.token'))return {success:true,content:fs.readFileSync(path.join(state,'setup.token'),'utf8')};return {success:true,content:''}});
- const plugin=fs.readFileSync(path.join(root,'plugin.template.js'),'utf8').replace('@@SERVICE@@','""').replace('@@RECOVER@@','""');
+ const plugin=fs.readFileSync(path.join(root,'packaging','arm','plugin.template.js'),'utf8').replace('@@SERVICE@@','""').replace('@@RECOVER@@','""');
  await page.addScriptTag({content:plugin});await page.locator('#ug-entry').click();
  page.once('dialog',d=>d.dismiss());await page.locator('[data-ug=token]').click();assert.equal(commands.length,0,'cancel must not execute reset');
  page.once('dialog',d=>d.accept());await page.locator('[data-ug=token]').click();await page.locator('#ug-result').filter({hasText:'初始化凭证（20 分钟有效）'}).waitFor();

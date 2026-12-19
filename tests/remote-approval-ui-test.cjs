@@ -29,7 +29,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  // Reproduce a host dark-theme override, including WebKit text fill.
  await page.addStyleTag({content:'input {color:white!important;-webkit-text-fill-color:white!important;background:#222!important}'});
  await page.evaluate(()=>{window.open=(url,target,features)=>{window.tutorialOpened={url,target,features};return null}});
- const plugin=fs.readFileSync(path.join(root,'plugin.template.js'),'utf8').replace('@@SERVICE@@','""').replace('@@RECOVER@@','""');
+ const plugin=fs.readFileSync(path.join(root,'packaging','arm','plugin.template.js'),'utf8').replace('@@SERVICE@@','""').replace('@@RECOVER@@','""');
  await page.addScriptTag({content:plugin});await page.locator('#ug-entry').click();
  for(const width of [390,834,1440]){await page.setViewportSize({width,height:950});for(const id of ['ug-lan','ug-gateway']){const css=await page.locator('#'+id).evaluate(el=>{const s=getComputedStyle(el);return [s.color,s.webkitTextFillColor,s.backgroundColor]});assert.deepEqual(css,['rgb(28, 45, 68)','rgb(28, 45, 68)','rgb(255, 255, 255)'])}await page.screenshot({path:path.join(root,'dist',`plugin-v119-${width}.png`)})}
  await page.locator('[data-ug=tutorial]').click();assert.deepEqual(await page.evaluate(()=>window.tutorialOpened),{url:'https://github.com/nanbeiluduo/UFI-Gate/blob/main/docs/INSTALL.md',target:'_blank',features:'noopener,noreferrer'});

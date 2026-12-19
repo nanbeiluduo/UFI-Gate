@@ -33,7 +33,7 @@ def stage(base, go, version):
     binary = base / "root/usr/sbin/ufi-gate"
     subprocess.run([go, "build", "-tags", "openwrt", "-trimpath", "-buildvcs=false", "-mod=vendor",
                     f"-ldflags=-s -w -buildid= -X main.releaseVersion={version} -X main.updatePublicKey={key}",
-                    "-o", str(binary), "."], cwd=ROOT, check=True,
+                    "-o", str(binary), "./backend"], cwd=ROOT, check=True,
                    env={**os.environ, "GOOS":"linux", "GOARCH":"arm64", "GOARM64":"v8.0", "CGO_ENABLED":"0"})
     elf = binary.read_bytes()
     if elf[:6] != b"\x7fELF\x02\x01" or elf[18:20] != b"\xb7\x00":
