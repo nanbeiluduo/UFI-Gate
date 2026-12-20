@@ -39,7 +39,7 @@ import (
 //go:embed web/*
 var web embed.FS
 
-const version = "2.0.0"
+const version = "2.1.0"
 
 var dir string
 var demo bool
@@ -56,6 +56,7 @@ type Quota struct {
 	SlowPercent                   int
 }
 type Device struct {
+	NoticeViews                                                     map[string]int `json:"NoticeViews,omitempty"`
 	QuotaWarned                                                     bool
 	ManualRateKBps                                                  int
 	MAC, IP, Name, Note                                             string
@@ -128,6 +129,8 @@ type Challenge struct {
 	Expires     int64
 }
 type Gate struct {
+	publishedTheme                                  *PortalTheme
+	publishedLoaded                                 bool
 	remoteServer                                    *http.Server
 	remoteWindow, remoteTestExpires, remoteTestSent int64
 	remoteRequests                                  int
@@ -356,6 +359,7 @@ func (g *Gate) roll(d *Device) {
 	key := strconv.FormatInt((time.Now().Unix()+8*3600)/86400/int64(days), 10)
 	if d.Day != day {
 		d.Day = day
+		d.NoticeViews = nil
 		d.DayUp = 0
 		d.DayDown = 0
 		d.DailyBase = 0
@@ -942,7 +946,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			if openWrt && !demo && !g.db.Config.Enabled {
-				g.wrt.trial = time.Now().Add(90*time.Second)
+				g.wrt.trial = time.Now().Add(90 * time.Second)
 			}
 			g.db.Config.Enabled = true
 			e = g.reconcile()
@@ -1523,7 +1527,15 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		if len(r.Host) > 256 || r.ContentLength > 128*1024 {
+		limit := int64(128 * 1024)
+		if r.Method == http.MethodPost && r.URL.Path == "/admin-api/portal-theme" {
+			limit = themeRequestLimit
+			if r.ContentLength > limit {
+				reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "主题请求异常过大"})
+				return
+			}
+		}
+		if len(r.Host) > 256 || r.ContentLength > limit {
 			http.Error(w, "请求过大", 413)
 			return
 		}
@@ -1558,6 +1570,7 @@ func (g *Gate) portalHandler() http.Handler {
 	m.HandleFunc("/default-logo.png", defaultLogo)
 	m.HandleFunc("/api/admin-access/", g.portalAdminAPI)
 	m.HandleFunc("/api/portal-theme", g.publicTheme)
+	m.HandleFunc("/api/portal-notice", g.claimNotice)
 	m.HandleFunc("/api/", g.portalAPI)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -1630,7 +1643,7 @@ func (g *Gate) adminHandler() http.Handler {
 		if openWrt && r.URL.Path == "/" && g.redirectSetup(w, r) {
 			return
 		}
-		if r.URL.Path == "/ui/workspace.js" || r.URL.Path == "/ui/workspace.css" {
+		if r.URL.Path == "/ui/workspace.js" || r.URL.Path == "/ui/workspace.css" || r.URL.Path == "/ui/designer.js" || r.URL.Path == "/ui/designer.css" {
 			staticFile(w, r, r.URL.Path[1:])
 		} else if r.URL.Path == "/portal-designer.js" || r.URL.Path == "/portal-theme.js" || r.URL.Path == "/portal-theme.css" {
 			staticFile(w, r, r.URL.Path[1:])

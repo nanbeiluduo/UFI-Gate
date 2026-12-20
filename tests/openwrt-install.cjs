@@ -56,6 +56,18 @@ const base = 'http://127.0.0.1:8081';
     await page.uncheck('#update-auto');
     await page.click('#update-save');
     await page.waitForFunction(async()=> !(await (await fetch('/admin-api/update')).json()).autoCheck);
+    await page.click('#menu');
+    await page.click('[data-nav=designer]');
+    const button=name=>page.getByRole('button',{name,exact:true});
+    await button('模块').click();
+    await button('森林民宿').click();
+    await button('保存草稿').click();
+    await page.locator('.pt-status').filter({hasText:'草稿已保存'}).waitFor();
+    const theme=await page.evaluate(async()=> (await (await fetch('/admin-api/portal-theme')).json()));
+    assert.equal(theme.draft.pages.login.before[0].variant,'forest');
+    assert.equal(theme.published,null);
+    await page.getByTitle('返回管理后台').click();
+    await page.locator('#studio').waitFor({state:'detached'});
     await page.emulateMedia({colorScheme:'dark'});
     await page.goto('http://127.0.0.1:8090/');
     const pressed=async label=>assert.equal(await page.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
@@ -65,7 +77,7 @@ const base = 'http://127.0.0.1:8081';
     await page.reload();await pressed('浅色');
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');
     assert.deepEqual(errors,[]);
-    console.log('OpenWrt install, recovery download, commit and dashboard OK');
+    console.log('OpenWrt install, recovery download, dashboard and designer draft OK');
   } finally {
     if(browser)await browser.close();
     if(service.exitCode===null){

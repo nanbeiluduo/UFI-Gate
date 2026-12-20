@@ -18,7 +18,7 @@ func TestThemeValidation(t *testing.T) {
 	if e := validateTheme(sampleTheme()); e != nil {
 		t.Fatal(e)
 	}
-	cases := []func(*PortalTheme){func(x *PortalTheme) { x.Schema = 2 }, func(x *PortalTheme) { delete(x.Pages, "login") }, func(x *PortalTheme) { x.Accent = "red;display:none" }, func(x *PortalTheme) { x.Shared = []ThemeBlock{{Type: "script"}} }, func(x *PortalTheme) { x.Shared = []ThemeBlock{{Type: "button", URL: "javascript:alert(1)"}} }, func(x *PortalTheme) {
+	cases := []func(*PortalTheme){func(x *PortalTheme) { x.Schema = 3 }, func(x *PortalTheme) { delete(x.Pages, "login") }, func(x *PortalTheme) { x.Accent = "red;display:none" }, func(x *PortalTheme) { x.Shared = []ThemeBlock{{Type: "script"}} }, func(x *PortalTheme) { x.Shared = []ThemeBlock{{Type: "button", URL: "javascript:alert(1)"}} }, func(x *PortalTheme) {
 		x.Shared = []ThemeBlock{{Type: "image", Image: "data:image/svg+xml;base64,AA=="}}
 	}, func(x *PortalTheme) {
 		for i := 0; i < 81; i++ {

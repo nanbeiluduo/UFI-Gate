@@ -9,10 +9,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"time"
 )
 
 // Themes never contain executable markup or authentication controls.
 type ThemeBlock struct {
+	Detail   string       `json:"detail,omitempty"`
+	Variant  string       `json:"variant,omitempty"`
+	Logo     string       `json:"logo,omitempty"`
+	Ratio    string       `json:"ratio,omitempty"`
+	Width    int          `json:"width,omitempty"`
+	Notice   *NoticeRule  `json:"notice,omitempty"`
 	Size     int          `json:"size,omitempty"`
 	Color    string       `json:"color,omitempty"`
 	Type     string       `json:"type"`
@@ -27,6 +34,8 @@ type ThemePage struct {
 	After  []ThemeBlock `json:"after"`
 }
 type PortalTheme struct {
+	Pattern    string               `json:"pattern,omitempty"`
+	Backdrop   string               `json:"backdrop,omitempty"`
 	Schema     int                  `json:"schema"`
 	Accent     string               `json:"accent"`
 	Background string               `json:"background"`
@@ -47,10 +56,17 @@ func validateTheme(t *PortalTheme) error {
 	if t == nil {
 		return nil
 	}
-	bad := errors.New("主题格式无效：请使用设计器导出的版本 1 主题，图片最大 32 KiB，最多 80 个组件")
-	if t.Schema != 1 || !themeColor.MatchString(t.Accent) || !themeColor.MatchString(t.Background) || t.Radius < 0 || t.Radius > 32 || len(t.Pages) != 4 {
+	bad := errors.New("主题无效，请检查格式、图片和组件数量（最多 80 个）")
+	if (t.Schema != 1 && t.Schema != 2) || !themeColor.MatchString(t.Accent) || !themeColor.MatchString(t.Background) || t.Radius < 0 || t.Radius > 32 || len(t.Pages) != 4 {
 		return bad
 	}
+	if !oneOf(t.Pattern, "", "plain", "dots", "grid", "waves", "aurora", "rings", "diagonal") || (t.Schema == 1 && (t.Pattern != "" || t.Backdrop != "")) {
+		return bad
+	}
+	if err := themeImage(t.Backdrop); err != nil {
+		return err
+	}
+	ids := map[string]bool{}
 	count := 0
 	var blocks func([]ThemeBlock, int) error
 	blocks = func(items []ThemeBlock, depth int) error {
@@ -59,25 +75,49 @@ func validateTheme(t *PortalTheme) error {
 		}
 		for _, b := range items {
 			count++
-			if depth > 0 && b.Type == "container" {
+			if depth > 0 && (b.Type == "container" || b.Notice != nil) {
 				return bad
 			}
 			if (b.Size != 0 && (b.Size < 14 || b.Size > 40)) || (b.Color != "" && !themeColor.MatchString(b.Color)) {
 				return bad
 			}
-			if count > 80 || len(b.Text) > 2000 || (b.Align != "" && b.Align != "left" && b.Align != "center" && b.Align != "right") {
+			if count > themeBlocks || len(b.Text) > 2000 || (b.Align != "" && b.Align != "left" && b.Align != "center" && b.Align != "right") {
 				return bad
+			}
+			if len(b.Detail) > 2000 || !oneOf(b.Ratio, "", "auto", "1:1", "4:3", "3:2", "16:9", "3:1", "5:2", "9:16") || b.Width < 0 || b.Width > 100 || !oneOf(b.Variant, "", "wave", "glass", "sunset", "forest", "ink", "simple") {
+				return bad
+			}
+			if t.Schema == 1 && (b.Detail != "" || b.Variant != "" || b.Logo != "" || b.Ratio != "" || b.Width != 0 || b.Notice != nil) {
+				return bad
+			}
+			if b.Logo != "" {
+				if b.Type != "hero" {
+					return bad
+				}
+				if _, _, err := decodeLogo(b.Logo); err != nil {
+					return err
+				}
+			}
+			if b.Notice != nil {
+				if b.Type != "notice" || !b.Notice.valid() || ids[b.Notice.ID] {
+					return errors.New("公告编号重复或时间、频次、阅读时长无效")
+				}
+				ids[b.Notice.ID] = true
 			}
 			switch b.Type {
 			case "text", "notice", "button", "divider", "space", "image", "container":
+			case "hero", "title", "faq", "tip", "place", "contact", "hours", "pair", "network", "usage", "quota", "status", "expiry", "rate", "address", "date", "badge", "steps", "quote", "info", "warning", "support", "guide", "welcome":
+				if t.Schema != 2 {
+					return bad
+				}
 			default:
 				return bad
 			}
 			if b.Image != "" {
-				if b.Type != "image" {
+				if b.Type != "image" && b.Type != "hero" {
 					return bad
 				}
-				if _, _, e := decodeLogo(b.Image); e != nil {
+				if e := themeImage(b.Image); e != nil {
 					return e
 				}
 			}
@@ -87,7 +127,7 @@ func validateTheme(t *PortalTheme) error {
 					return bad
 				}
 			}
-			if len(b.Children) > 0 && b.Type != "container" {
+			if len(b.Children) > 0 && b.Type != "container" && b.Notice == nil {
 				return bad
 			}
 			if len(b.Children) > 0 {
@@ -115,7 +155,7 @@ func validateTheme(t *PortalTheme) error {
 func readThemes() ThemeStore {
 	var s ThemeStore
 	b, e := os.ReadFile(filepath.Join(dir, "portal-theme.json"))
-	if e != nil || len(b) > 4<<20 || json.Unmarshal(b, &s) != nil {
+	if e != nil || len(b) > themeStoreLimit || json.Unmarshal(b, &s) != nil {
 		return ThemeStore{}
 	}
 	if validateTheme(s.Published) != nil {
@@ -129,15 +169,40 @@ func readThemes() ThemeStore {
 	}
 	return s
 }
+
+// Called with g.mu held. Cache only the published version, never the draft
+// or the rollback images. Every successful write invalidates this snapshot.
+func (g *Gate) currentTheme() *PortalTheme {
+	if !g.publishedLoaded {
+		var snapshot struct{ Published *PortalTheme }
+		if raw, err := os.ReadFile(filepath.Join(dir, "portal-theme.json")); err == nil && len(raw) <= themeStoreLimit && json.Unmarshal(raw, &snapshot) == nil && validateTheme(snapshot.Published) == nil {
+			g.publishedTheme = snapshot.Published
+		}
+		g.publishedLoaded = true
+	}
+	return g.publishedTheme
+}
 func (g *Gate) publicTheme(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
 		http.Error(w, "方法不支持", 405)
 		return
 	}
 	g.mu.Lock()
-	defer g.mu.Unlock()
+	theme := g.currentTheme()
+	g.mu.Unlock()
 	w.Header().Set("Cache-Control", "no-store")
-	reply(w, 200, readThemes().Published)
+	if theme == nil {
+		reply(w, 200, nil)
+		return
+	}
+	// Scheduling must not remove inactive announcements from the snapshot.
+	visible := *theme
+	visible.Pages = make(map[string]ThemePage, len(theme.Pages))
+	for k, p := range theme.Pages {
+		visible.Pages[k] = p
+	}
+	visible.hideInactive(time.Now().In(zone))
+	reply(w, 200, &visible)
 }
 
 // Called only after the existing administrator device, session and origin checks.
@@ -160,14 +225,25 @@ func (g *Gate) themeAPI(w http.ResponseWriter, r *http.Request) bool {
 		Revision int          `json:"revision"`
 		Theme    *PortalTheme `json:"theme"`
 	}
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decodeError := func(err error) {
+		var large *http.MaxBytesError
+		if errors.As(err, &large) {
+			reply(w, 413, map[string]string{"error": "主题请求异常过大"})
+		} else {
+			fail(w, err)
+		}
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, themeRequestLimit))
 	d.DisallowUnknownFields()
 	if e := d.Decode(&v); e != nil {
-		fail(w, e)
+		decodeError(e)
 		return true
 	}
-	if d.Decode(new(any)) != io.EOF {
-		fail(w, errors.New("无效 JSON"))
+	if e := d.Decode(new(any)); e != io.EOF {
+		if e == nil {
+			e = errors.New("无效 JSON")
+		}
+		decodeError(e)
 		return true
 	}
 	if v.Revision != s.Revision {
@@ -200,12 +276,17 @@ func (g *Gate) themeAPI(w http.ResponseWriter, r *http.Request) bool {
 	}
 	s.Revision++
 	b, e := json.Marshal(s)
+	if len(b) > themeStoreLimit {
+		e = errors.New("主题历史异常过大")
+	}
 	if e == nil {
 		e = atomicWrite(filepath.Join(dir, "portal-theme.json"), b)
 	}
 	if e != nil {
 		fail(w, e)
 	} else {
+		g.publishedTheme = nil
+		g.publishedLoaded = false
 		reply(w, 200, s)
 	}
 	return true

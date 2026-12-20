@@ -31,11 +31,14 @@ func defaultLogo(w http.ResponseWriter, r *http.Request) {
 }
 
 func decodeLogo(value string) ([]byte, string, error) {
+	return decodeInlineImage(value, 32768, 1024, "Logo 须为不超过 32 KiB、1024 × 1024 的 PNG、JPG 或 GIF 图片")
+}
+func decodeInlineImage(value string, maxBytes, dimension int, message string) ([]byte, string, error) {
 	if value == "" {
 		return nil, "", nil
 	}
-	invalid := errors.New("Logo 须为不超过 32 KiB、1024 × 1024 的 PNG、JPG 或 GIF 图片")
-	if len(value) > 44000 {
+	invalid := errors.New(message)
+	if len(value) > base64.StdEncoding.EncodedLen(maxBytes)+64 {
 		return nil, "", invalid
 	}
 	header, encoded, ok := strings.Cut(value, ",")
@@ -45,11 +48,11 @@ func decodeLogo(value string) ([]byte, string, error) {
 		return nil, "", invalid
 	}
 	raw, err := base64.StdEncoding.Strict().DecodeString(encoded)
-	if err != nil || len(raw) > 32768 {
+	if err != nil || len(raw) > maxBytes {
 		return nil, "", invalid
 	}
 	cfg, actual, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || actual != format || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 1024 || cfg.Height > 1024 {
+	if err != nil || actual != format || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > dimension || cfg.Height > dimension {
 		return nil, "", invalid
 	}
 	if _, _, err = image.Decode(bytes.NewReader(raw)); err != nil {

@@ -1,12 +1,13 @@
 {
   "name": "ufi-gate-ui",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build && vite build --config vite.designer.config.ts"
   },
   "dependencies": {
+    "@dnd-kit/react": "0.5.4",
     "@heroui/react": "3.2.9",
     "@heroui/styles": "3.2.9",
     "lucide-react": "1.94.0",

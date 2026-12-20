@@ -48,7 +48,7 @@ def verify(out, production):
     if listed!=expected:raise ValueError('Missing checksums '+str(expected-listed))
     with zipfile.ZipFile(out/(prefix+'source.zip')) as z:
         if z.testzip():raise ValueError('Damaged source archive')
-        for p in ('frontend/package-lock.json','frontend/workspace.tsx','docs/releases/v'+version+'.md','backend/web/ui/workspace.js',
+        for p in ('frontend/package-lock.json','frontend/workspace.tsx','frontend/designer.jsx','backend/web/ui/designer.js','backend/web/ui/designer.css','docs/releases/v'+version+'.md','backend/web/ui/workspace.js',
                   'backend/web/ui/workspace.css','backend/main.go','scripts/build.py',
                   'packaging/arm/plugin.template.js','packaging/arm/service.sh','packaging/arm/emergency-recover.sh'):
             if 'UFI-Gate/'+p not in z.namelist():raise ValueError('Missing source file '+p)

@@ -1,3 +1,7 @@
+import * as React from 'react'
+import * as ReactDOM from 'react-dom'
+import * as jsxRuntime from 'react/jsx-runtime'
+export {React,ReactDOM,jsxRuntime,Button,createRoot}
 import {useState} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {flushSync} from 'react-dom'
