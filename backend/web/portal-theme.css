@@ -1,14 +1,14 @@
 /* Also loaded in the admin workspace, keep these rules scoped. */
-.pt-active{background-color:var(--pt-background);background-position:center;--tint:color-mix(in srgb,var(--pt-accent) 10%,white);--stroke:color-mix(in srgb,var(--pt-accent) 15%,transparent)}
+.pt-active{--pt-column:460px;--pt-gutter:16px;background-color:var(--pt-background);background-position:center;--tint:color-mix(in srgb,var(--pt-accent) 10%,white);--stroke:color-mix(in srgb,var(--pt-accent) 15%,transparent)}
 .pt-active[data-pattern=dots]{background-image:radial-gradient(var(--stroke) 1.5px,transparent 1.5px);background-size:20px 20px}
 .pt-active[data-pattern=grid]{background-image:linear-gradient(var(--stroke) 1px,transparent 1px),linear-gradient(90deg,var(--stroke) 1px,transparent 1px);background-size:30px 30px}
 .pt-active[data-pattern=aurora]{background-image:radial-gradient(ellipse at 95% 5%,#76e6db66,transparent 56%),radial-gradient(ellipse at 0% 70%,#a78bfa55,transparent 64%)}
 .pt-active[data-pattern=waves]{background-image:repeating-radial-gradient(ellipse at 0% 110%,transparent 0 46px,var(--stroke) 47px 48px)}
 .pt-active[data-pattern=rings]{background-image:repeating-radial-gradient(circle at 95% 0%,transparent 0 70px,var(--stroke) 71px 94px)}
 .pt-active[data-pattern=diagonal]{background-image:repeating-linear-gradient(135deg,transparent 0 20px,var(--stroke) 20px 21px)}
-.pt-active .auth-shell{display:flex;flex-direction:column;justify-content:safe center;gap:14px}
+.pt-active .auth-shell{padding-inline:var(--pt-gutter);display:flex;flex-direction:column;justify-content:safe center;gap:14px}
 .pt-active .auth-card{border-radius:var(--pt-radius)}
-.pt-region{width:100%;max-width:520px;margin:0 auto}
+.pt-active .auth-shell>.auth-card,.pt-active .auth-shell>.pt-region{width:100%;max-width:var(--pt-column);min-width:0;margin-inline:auto}
 .pt-stack:not([hidden]){display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .pt-block{padding:12px 15px;overflow-wrap:anywhere;white-space:pre-wrap;color:#192332;background:#ffffffed;font:15px/1.55 system-ui,sans-serif;border-radius:var(--pt-radius);min-width:0}
 .pt-block.pt-hero{padding:20px 14px;background:radial-gradient(circle at 86% 130%, transparent 36%,#fff2 36% 41%,#fff1 41% 46%,transparent 46%),linear-gradient(120deg,#fff2,transparent),var(--pt-accent);background-size:cover;background-position:center;color:var(--pt-ink);display:flex;justify-content:center;flex-direction:column;font-size:22px;gap:4px;width:100%}
@@ -40,7 +40,7 @@
 .pt-pair span+span{border-left:1px solid #94a3b866;padding-left:12px}
 .pt-container{padding:0;background:transparent}
 .pt-block [data-pt-field]{display:block;font-size:1.2em}
-.pt-block:has([data-pt-field]){border-top:3px solid var(--pt-accent)}
+.pt-block:has(> [data-pt-field]){border-top:3px solid var(--pt-accent)}
 .pt-place:before,.pt-hours:before,.pt-contact:before,.pt-tip:before,.pt-support:before,.pt-guide:before,.pt-steps:before{display:inline-block;margin-right:10px;font-weight:bold}
 .pt-place:before{content:"⌖"}.pt-hours:before{content:"◷"}.pt-contact:before{content:"☏"}.pt-tip:before{content:"✓"}.pt-support:before{content:"?"}.pt-guide:before{content:"➜"}.pt-steps:before{content:"①"}
 .pt-dialog{box-sizing:border-box;width:min(420px,92vw);max-height:85dvh;overflow:auto;padding:22px;border-radius:22px;background:var(--card,#fff);color:var(--ink,#172033);border:0;margin:auto}

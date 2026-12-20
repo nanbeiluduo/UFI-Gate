@@ -90,7 +90,7 @@ def apk_package(base, file, apk, version):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--go", default="go")
-    parser.add_argument("--version", default="2.1.0")
+    parser.add_argument("--version", default="2.1.1")
     parser.add_argument("--out", type=Path, default=ROOT / "dist/openwrt")
     parser.add_argument("--apk", type=Path, help="Path to SDK staging_dir/host/bin/apk (Linux)")
     args = parser.parse_args()

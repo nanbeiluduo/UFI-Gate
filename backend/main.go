@@ -39,7 +39,7 @@ import (
 //go:embed web/*
 var web embed.FS
 
-const version = "2.1.0"
+const version = "2.1.1"
 
 var dir string
 var demo bool

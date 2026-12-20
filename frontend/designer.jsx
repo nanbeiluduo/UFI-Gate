@@ -210,7 +210,7 @@ function Controller({store,config,api,back}) {
         <Canvas {...{theme,page,data,width,dark,preview,lists,selected,drag}} select={pick}/>
       </div>
       <aside className="properties" ref={panel}>
-        <Properties {...{theme,selected,b,change,select,action}} update={v=>commit({...theme,...v})}
+        <Properties {...{theme,selected,b,change,select,action,parent}} zoneLabel={zones[selected?.zone]} update={v=>commit({...theme,...v})}
           preview={()=>{T.popup(b,data,document,true,theme)}}/>
       </aside>
       <div className="mobile-nav">{[['library','模块',LayoutGrid],['canvas','画布',PanelsTopLeft],['props','属性',SlidersHorizontal]].map(([k,v,I])=>
