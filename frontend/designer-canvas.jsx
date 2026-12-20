@@ -73,12 +73,13 @@ export function Canvas({theme,page,data,dark,width,preview,lists,select,selected
     if(canvas.current) window.UFITheme.style(canvas.current,theme)
   },[theme,preview])
   const scale = Math.min(1,available/width)
+  // Keep each drop target mounted when it changes between the last slot
+  // and the slot preceding an item, including on undo and redo.
   const group = zone=><div className="pt-stack" key={zone}>
-    {lists[zone].map((b,i)=><React.Fragment key={i}>
+    {[...lists[zone],null].map((b,i)=><React.Fragment key={i}>
       <Slot zone={zone} i={i}/>
-      <Item {...{zone,i,b,data,select}} active={selected?.zone===zone && selected.index===i}/>
+      {b && <Item {...{zone,i,b,data,select}} active={selected?.zone===zone && selected.index===i}/>}
     </React.Fragment>)}
-    <Slot zone={zone} i={lists[zone].length}/>
   </div>
   return <div ref={stage} className={'stage '+(drag?'dragging':'')}>
     <div className="paper" style={{width,zoom:scale}}>

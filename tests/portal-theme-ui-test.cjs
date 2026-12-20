@@ -14,7 +14,40 @@ let logs='';daemon.stderr.on('data',b=>logs+=b);const sleep=ms=>new Promise(r=>s
  const btn=name=>page.getByRole('button',{name,exact:true});
  const more=()=>page.locator('.more summary').click();
  const confirm=()=>page.locator('#confirm-accept').click();
- await page.getByRole('button',{name:'公告',exact:true}).dragTo(page.locator('[data-drop=before-0]').first());assert.equal(await page.locator('.pt-item').count(),1);
+ // Wait for dnd-kit to activate and detect the drop slot before releasing.
+ // Scrolling the canvas can change the slot coordinates during the drag.
+ async function dragToSlot(handle,slotId) {
+   const slot=page.locator('[data-drop="'+slotId+'"]');
+   await handle.hover();
+   const start=await handle.boundingBox();
+   assert(start,'Drag handle is not visible');
+   const x=start.x+start.width/2,y=start.y+start.height/2;
+   await page.mouse.move(x,y);
+   await page.mouse.down();
+   try {
+     await page.mouse.move(x+40,y+12,{steps:8});
+     await page.locator('.stage.dragging').waitFor();
+     await slot.scrollIntoViewIfNeeded();
+     const target=await slot.boundingBox();
+     assert(target,'Drop slot is not visible: '+slotId);
+     await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:16});
+     await page.locator('[data-drop="'+slotId+'"].hot').waitFor();
+   } finally {
+     await page.mouse.up();
+   }
+   await page.locator('.stage.dragging').waitFor({state:'hidden'});
+ }
+ // The same slot must still accept a drop after undoing the first insert.
+ const notice=page.locator('.pt-canvas>.pt-stack').first().locator('.pt-item .pt-notice');
+ for(let attempt=0;attempt<2;attempt++){
+   await dragToSlot(btn('公告'),'before-0');
+   await notice.waitFor();
+   assert.equal(await page.locator('.pt-item').count(),1);
+   if(attempt===0){
+     await btn('撤销').click();
+     await notice.waitFor({state:'detached'});
+   }
+ }
  await page.locator('[data-kind=text]').click();await page.getByLabel('文字',{exact:true}).fill('<script>alert(1)</script> 欢迎');await page.getByLabel('文字',{exact:true}).blur();
  await page.getByRole('button',{name:'保存草稿',exact:true}).click();await page.locator('.pt-status').filter({hasText:'草稿已保存'}).waitFor();assert.equal(await(await fetch('http://127.0.0.1:8090/api/portal-theme')).json(),null);
  await page.getByRole('button',{name:'发布',exact:true}).click();await page.locator('#confirm-accept').click();await page.locator('.pt-status').filter({hasText:'操作成功'}).waitFor();
@@ -43,16 +76,7 @@ let logs='';daemon.stderr.on('data',b=>logs+=b);const sleep=ms=>new Promise(r=>s
    await page.locator('.cropper').waitFor({state:'detached'});
  };
  await page.locator('.pt-item').first().hover();
- const grip=page.locator('.pt-item .grip').first(),target=page.locator('[data-drop=after-0]')
- const a=await grip.boundingBox()
- await page.mouse.move(a.x+a.width/2,a.y+a.height/2)
- await page.mouse.down()
- await page.mouse.move(a.x+90,a.y+30,{steps:8})
- await target.scrollIntoViewIfNeeded()
- const dest=await target.boundingBox()
- await page.mouse.move(dest.x+70,dest.y+dest.height/2,{steps:12})
- await page.locator('[data-drop=after-0].hot').waitFor({timeout:5000})
- await page.mouse.up()
+ await dragToSlot(page.locator('.pt-item .grip').first(),'after-0');
  await page.locator('.pt-canvas>.pt-stack').nth(1).locator('.pt-hero').waitFor();
  await btn('撤销').click();
  await btn('编辑品牌横幅').click();
