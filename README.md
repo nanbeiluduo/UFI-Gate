@@ -13,7 +13,7 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 开放热点连接后，访客先完成认证，再获得上网许可。管理后台独立运行，采用 HeroUI v3，支持跟随系统、浅色和深色模式，适配手机、平板和电脑。访客门户也提供这三种模式，默认跟随系统，在 Logo 右侧切换并独立记忆选择。
 
-**当前版本：`2.0.0`。** UFI-TOOLS 与 OpenWrt 首次同步发布正式版，新增三种显示主题、实时流量图和 OpenWrt 在线更新。
+**当前版本：`2.1.0`。** ARM 和 OpenWrt 同步升级可视化门户设计器，新增拖拽排版、六套模板、图片裁切和定时弹窗公告。
 
 官网与在线演示：<https://nanbeiluduo.github.io/UFI-Gate/> 。可以在浏览器里试用认证门户和管理后台，无需设备。
 
@@ -29,8 +29,8 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 | 输出 | 下载文件 |
 | --- | --- |
-| `armv7l` / `armv8l` | `UFI-Gate-2.0.0-arm32.js` |
-| `aarch64` / `arm64` | `UFI-Gate-2.0.0-arm64.js` |
+| `armv7l` / `armv8l` | `UFI-Gate-2.1.0-arm32.js` |
+| `aarch64` / `arm64` | `UFI-Gate-2.1.0-arm64.js` |
 
 ARM32 使用 `GOARCH=arm GOARM=7,softfloat CGO_ENABLED=0`，不依赖设备的动态链接器或硬浮点支持；要求 ARMv7 或更高的 32 位执行环境。`armv8l` 应选择 ARM32 包，不能通过跳过架构检测运行 ARM64 二进制。其他架构会在写入服务前被拒绝。
 
@@ -157,6 +157,7 @@ node tests/ui-test.cjs
 
 | 版本 | 说明 |
 | --- | --- |
+| `2.1.0` | ARM 和 OpenWrt 同步升级可视化门户设计器，新增拖拽排版、六套模板、图片裁切和定时弹窗公告。[详情](docs/releases/v2.1.0.md) |
 | `2.0.0` | UFI-TOOLS 与 OpenWrt 首次同步发布正式版，新增三种显示主题、实时流量图和 OpenWrt 在线更新。[详情](docs/releases/v2.0.0.md) |
 | `1.2.3` | 新增门户页面设计器，让管理员可视化美化认证首页、等待审批、认证成功与访问受限页面。本版不包含广告功能。[详情](docs/releases/v1.2.3.md) |
 | `1.2.2` | 优化管理后台的页面内确认弹窗与响应式布局，修复小屏、手机和低高度窗口中侧栏菜单及退出登录按钮难以完整访问的问题。[详情](docs/releases/v1.2.2.md) |
