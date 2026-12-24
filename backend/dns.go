@@ -99,7 +99,8 @@ func skipDNSName(b []byte, p int) (int, error) {
 	}
 	return 0, fmt.Errorf("name too long")
 }
-func answerIPs(b []byte) (map[string]int64, error) {
+func answerIPs(b []byte) (map[string]int64, error) { return answerIPsAt(b, time.Now().Unix(), 10) }
+func answerIPsAt(b []byte, now int64, minTTL uint32) (map[string]int64, error) {
 	if len(b) < 12 {
 		return nil, io.ErrUnexpectedEOF
 	}
@@ -130,13 +131,13 @@ func answerIPs(b []byte) (map[string]int64, error) {
 			return nil, io.ErrUnexpectedEOF
 		}
 		if typ == 1 && class == 1 && n == 4 {
-			if ttl < 10 {
-				ttl = 10
+			if ttl < minTTL {
+				ttl = minTTL
 			}
 			if ttl > 300 {
 				ttl = 300
 			}
-			ips[net.IP(b[p:p+4]).String()] = time.Now().Unix() + int64(ttl)
+			ips[net.IP(b[p:p+4]).String()] = now + int64(ttl)
 		}
 		p += n
 	}
@@ -203,6 +204,10 @@ func (g *Gate) dnsReply(q []byte, ip string) ([]byte, error) {
 	c := g.db.Config
 	d := g.dnsDevice(ip)
 	allowed := d != nil && g.allowed(d)
+	var owner dnsOwner
+	if d != nil && g.db.Guard.Monitor.Enabled && typ == 1 {
+		owner = g.dnsOwner(d)
+	}
 	black := matches(name, c.Black)
 	white := matches(name, c.White)
 	blocked := d != nil && (d.Banned || g.state(d) == "quota")
@@ -241,6 +246,9 @@ func (g *Gate) dnsReply(q []byte, ip string) ([]byte, error) {
 	answer, e := upstreamDNS(q)
 	if e != nil {
 		return nil, e
+	}
+	if owner.mac != "" {
+		g.learnServices(owner, ip, name, q[:end], answer)
 	}
 	if white {
 		ips, e := answerIPs(answer)

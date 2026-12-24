@@ -27,6 +27,10 @@ def stage(base, go, version):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
             target.chmod(0o755 if target.read_bytes().startswith(b"#!") else 0o644)
+    notices = base / "root/usr/share/doc/ufi-gate"
+    notices.mkdir(parents=True, exist_ok=True)
+    for name in ("OAF-NOTICE.txt", "OAF-LICENSE.txt"):
+        (notices / name).write_bytes((ROOT / "backend/web" / name).read_bytes())
     key = ""
     if os.environ.get("UPDATE_SIGNING_KEY"):
         key = subprocess.check_output([go, "run", "-mod=vendor", "./tools/update-sign", "--public"], cwd=ROOT, text=True).strip()
@@ -67,7 +71,7 @@ def apk_command(base, file, apk, version):
     args = ["fakeroot", str(apk), "mkpkg"]
     for field in ["name:ufi-gate", f"version:{version}-r1", "arch:aarch64_generic",
                   "description:UFI-Gate captive portal with LuCI entry for ZTE mobile WiFi",
-                  "license:MIT", "origin:ufi-gate", "url:https://github.com/nanbeiluduo/UFI-Gate",
+                  "license:GPL-2.0-or-later", "origin:ufi-gate", "url:https://github.com/nanbeiluduo/UFI-Gate",
                   "maintainer:nanbeiluduo", "depends:firewall4 nftables-json ip-full luci-base"]:
         args.extend(["--info", field])
     for action, name in [("post-install","post-install"), ("post-upgrade","post-install"),
@@ -90,7 +94,7 @@ def apk_package(base, file, apk, version):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--go", default="go")
-    parser.add_argument("--version", default="2.1.1")
+    parser.add_argument("--version", default="2.2.0")
     parser.add_argument("--out", type=Path, default=ROOT / "dist/openwrt")
     parser.add_argument("--apk", type=Path, help="Path to SDK staging_dir/host/bin/apk (Linux)")
     args = parser.parse_args()

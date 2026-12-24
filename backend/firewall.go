@@ -283,7 +283,11 @@ func (g *Gate) reconcile() (result error) {
 					args = []string{"-o", c.LAN, "-d", d.IP}
 					mode = "dstip"
 				}
-				args = append(args, "-m", "hashlimit", "--hashlimit-above", strconv.Itoa(g.effectiveRate(d))+"kb/s", "--hashlimit-burst", strconv.Itoa(g.effectiveRate(d)*2)+"kb", "--hashlimit-mode", mode, "--hashlimit-name", fmt.Sprintf("ug%s%s%d", suffix, direction, i), "-j", "DROP")
+				rate := g.directionalRate(d, direction == "u")
+				if rate == 0 {
+					continue
+				}
+				args = append(args, "-m", "hashlimit", "--hashlimit-above", strconv.Itoa(rate)+"kb/s", "--hashlimit-burst", strconv.Itoa(rate*2)+"kb", "--hashlimit-mode", mode, "--hashlimit-name", fmt.Sprintf("ug%s%s%d", suffix, direction, i), "-j", "DROP")
 				if e = add("filter", fc, args...); e != nil {
 					return e
 				}
@@ -560,6 +564,7 @@ func (g *Gate) sample() bool {
 			d.RateDown = float64(inc) / delta
 			allDown += d.RateDown
 		}
+		g.db.Guard.meter(mac, 0, inc, time.Now())
 		d.SessionBytes += inc
 		d.PeriodBytes += inc
 		d.MonthBytes += inc
@@ -691,6 +696,7 @@ func (g *Gate) loop() {
 		g.cleanupEphemeral()
 		changed := g.sample()
 		changed = g.discover() || changed
+		g.tickGuard(time.Now())
 		if openWrt && !demo {
 			g.wrtRefreshSetup()
 		}
@@ -699,7 +705,7 @@ func (g *Gate) loop() {
 		}
 		parts := []string{}
 		for _, d := range sortedDevices(g) {
-			parts = append(parts, d.MAC+":"+g.state(d)+":"+strconv.Itoa(g.effectiveRate(d)))
+			parts = append(parts, fmt.Sprintf("%s:%s:%s:%d:%d", d.MAC, d.IP, g.state(d), g.directionalRate(d, true), g.directionalRate(d, false)))
 		}
 		policy := strings.Join(parts, ";")
 		if policy != lastPolicy {

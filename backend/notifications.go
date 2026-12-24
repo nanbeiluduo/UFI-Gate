@@ -52,11 +52,11 @@ func (n *Notification) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-var notificationKinds = map[string]string{"approval": "上网审批", "auth_failure": "认证异常", "quota_warning": "流量即将耗尽", "quota": "流量达到上限", "error": "服务异常", "admin": "管理员变更", "update_available": "发现新版本", "update_result": "更新完成", "update_failed": "更新失败", "push_failed": "推送失败"}
+var notificationKinds = map[string]string{"monitor": "流量监控", "approval": "上网审批", "auth_failure": "认证异常", "quota_warning": "流量即将耗尽", "quota": "流量达到上限", "error": "服务异常", "admin": "管理员变更", "update_available": "发现新版本", "update_result": "更新完成", "update_failed": "更新失败", "push_failed": "推送失败"}
 
 func (g *Gate) pushEnabled(kind string) bool {
 	if g.db.Config.NotifyPush == nil {
-		return contains([]string{"approval", "quota", "error", "update_failed"}, kind)
+		return contains([]string{"monitor", "approval", "quota", "error", "update_failed"}, kind)
 	}
 	return g.db.Config.NotifyPush[kind]
 }

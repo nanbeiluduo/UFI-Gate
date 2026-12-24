@@ -31,7 +31,13 @@ function Controller({store,config,api,back}) {
   const [dirty,setDirty] = useState(!!session)
   const history = useRef({past:[],future:[]}).current
   const menu = useRef(), upload = useRef(), panel=useRef()
-  const data = useMemo(()=>sample(config,page),[page,config])
+  const [example,setExample] = useState('default')
+  const data = useMemo(()=>{
+    const value=sample(config,page)
+    if(page==='restricted'&&example==='quiz') value.quiz={Text:'一周有几天？',Done:1,Total:3,Options:['六天','七天','八天']}
+    if(page==='restricted'&&example==='penalty') value.guard={Until:Math.floor(Date.now()/1000)+600}
+    return value
+  },[page,config,example])
   const p = theme.pages[page]
   const lists = {...p,shared:theme.shared}
   const parent = selected && lists[selected.zone][selected.index]
@@ -201,6 +207,7 @@ function Controller({store,config,api,back}) {
       <div className="center">
         <div className="controls">
           <Select name="页面" options={T.pages} value={page} set={v=>{setPage(v);select(null);setTab('canvas')}}/>
+          {page==='restricted'&&<Select name="示例" options={{default:'普通受限',quiz:'答题解锁',penalty:'禁网处罚'}} value={example} set={setExample}/>}
           <div className="devices">{[[390,'手机',Smartphone],[768,'平板',Tablet],[1440,'电脑',Monitor]].map(([n,title,Icon])=>
             <button key={n} title={title} aria-label={title} aria-pressed={width===n} onClick={()=>setWidth(n)}><Icon/></button>)}</div>
           <input type="range" aria-label="预览宽度" min={320} max={1440} value={width} onChange={e=>setWidth(+e.target.value)}/>

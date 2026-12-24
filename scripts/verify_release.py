@@ -48,8 +48,13 @@ def verify(out, production):
     if listed!=expected:raise ValueError('Missing checksums '+str(expected-listed))
     with zipfile.ZipFile(out/(prefix+'source.zip')) as z:
         if z.testzip():raise ValueError('Damaged source archive')
+        for name in z.namelist():
+            if Path(name).name.lower() in {'oaf.bin', 'feature.cfg', 'feature.bin', 'fwxb.bin'}:
+                raise ValueError('Unexpected OAF feature database in source archive: '+name)
         for p in ('frontend/package-lock.json','frontend/workspace.tsx','frontend/designer.jsx','backend/web/ui/designer.js','backend/web/ui/designer.css','docs/releases/v'+version+'.md','backend/web/ui/workspace.js',
                   'backend/web/ui/workspace.css','backend/main.go','scripts/build.py',
+                  'backend/oaf.go','backend/oaf_format.go','backend/oaf_match.go','backend/dpi_flow.go',
+                  'backend/web/guard.js','backend/web/OAF-NOTICE.txt','backend/web/OAF-LICENSE.txt',
                   'packaging/arm/plugin.template.js','packaging/arm/service.sh','packaging/arm/emergency-recover.sh'):
             if 'UFI-Gate/'+p not in z.namelist():raise ValueError('Missing source file '+p)
     print('Verified both signatures, ARM v1 compatibility and',len(listed),'checksums')

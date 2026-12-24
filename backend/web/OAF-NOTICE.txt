@@ -1,0 +1,28 @@
+OpenAppFilter 7.0.2
+https://github.com/destan19/OpenAppFilter
+Copyright(c) 2026 destan19(TT) <www.fanchmwrt.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+UFI-Gate contributors, 2026-12-25
+Modified and ported parts of open-app-filter/src/fwx_feature.c, fwx_config.c
+and fwx_custom_feature.c to Go in backend/oaf_format.go and backend/oaf.go.
+Adapted port filters, Aho-Corasick host matching, QUIC detection and
+packet classification from oaf/src/fwx_main.c and oaf/src/fwx.h into
+backend/oaf_match.go and backend/dpi_flow.go. Added bounded stream
+processing, DNS correlation and confidence-based notification policies.
+Added v3/v4 import and userspace matching. The original OpenAppFilter kernel
+module and separately distributed feature databases are not bundled.
+
+This program is free software. You can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 2 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY, without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+more details. The complete license accompanies this notice in OAF-LICENSE.txt.
+
+本构建包含依据 GNU GPL 第 2 版或后续版本分发的 OpenAppFilter 改编代码。
+不提供任何担保，包括适销性或特定用途适用性的默示担保。
+完整许可见 /OAF-LICENSE.txt。对应源码随同版本源码包提供。
+原 UFI-Gate 代码保留 MIT 许可及版权声明。

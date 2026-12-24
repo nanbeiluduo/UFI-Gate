@@ -39,7 +39,7 @@ import (
 //go:embed web/*
 var web embed.FS
 
-const version = "2.1.1"
+const version = "2.2.0"
 
 var dir string
 var demo bool
@@ -104,6 +104,7 @@ type Request struct {
 	Created, Expires, Decided                            int64
 }
 type DB struct {
+	Guard                               Protection
 	LastUpdateNotice, LastReleaseNotice string
 	Notifications                       []Notification
 	Config                              Config
@@ -129,6 +130,8 @@ type Challenge struct {
 	Expires     int64
 }
 type Gate struct {
+	guardClock                                      map[string]int64
+	tracker                                         tracker
 	publishedTheme                                  *PortalTheme
 	publishedLoaded                                 bool
 	remoteServer                                    *http.Server
@@ -208,6 +211,7 @@ func atomicWrite(p string, b []byte) error {
 }
 func (g *Gate) save() error {
 	state := g.db
+	state.Guard.Bank = nil // Stored separately to avoid rewriting questions on every sample.
 	if openWrt && !g.wrt.trial.IsZero() {
 		state.Config.Enabled = false // a crash must not commit a trial
 	}
@@ -238,6 +242,13 @@ func loadGate() (*Gate, error) {
 	}
 	if g.db.Devices == nil || g.db.Accounts == nil || g.db.Requests == nil {
 		return nil, errors.New("状态文件结构无效")
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "questions.json")); err == nil {
+		if err = json.Unmarshal(data, &g.db.Guard.Bank); err != nil {
+			return nil, fmt.Errorf("题库损坏，拒绝覆盖: %w", err)
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
 	}
 	if g.db.Config.SigningKey == "" {
 		g.db.Config.SigningKey = random(32)
@@ -398,6 +409,9 @@ func (g *Gate) state(d *Device) string {
 	if d.Banned {
 		return "blocked"
 	}
+	if g.db.Guard.restriction(d.MAC, time.Now()).blocked() {
+		return "quota"
+	}
 	if d.LimitReason != "" {
 		if d.Quota.Action == "slow" {
 			return "limited"
@@ -405,7 +419,7 @@ func (g *Gate) state(d *Device) string {
 		return "quota"
 	}
 	if d.Trusted || d.Until > time.Now().Unix() {
-		if d.ManualRateKBps > 0 {
+		if d.ManualRateKBps > 0 || g.db.Guard.hasRate(d.MAC) {
 			return "limited"
 		}
 		return "online"
@@ -414,7 +428,7 @@ func (g *Gate) state(d *Device) string {
 }
 func (g *Gate) allowed(d *Device) bool { s := g.state(d); return s == "online" || s == "limited" }
 func (g *Gate) limited(d *Device) bool {
-	return g.effectiveRate(d) > 0
+	return g.directionalRate(d, true) > 0 || g.directionalRate(d, false) > 0
 }
 func (g *Gate) enforceQuota(d *Device) bool {
 	if d.LimitReason == "" && g.ratio(d) >= 1 {
@@ -493,7 +507,7 @@ func (g *Gate) admin(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	// Automatic dashboard polling must not keep an unattended administrator session alive forever.
-	if r.URL.Path != "/admin-api/dashboard" {
+	if r.URL.Path != "/admin-api/dashboard" && !(r.URL.Path == "/admin-api/guard" && r.Method == "GET" && r.URL.Query().Get("summary") == "1") {
 		s.Last = now
 		g.sessions[c.Value] = s
 		http.SetCookie(w, &http.Cookie{Name: "ug_session", Value: c.Value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", MaxAge: 1800})
@@ -512,7 +526,7 @@ func (g *Gate) badAttempt(k string) {
 	g.attempts[k] = a
 }
 func (g *Gate) publicDevice(d *Device) map[string]any {
-	return map[string]any{"device": d, "status": g.state(d), "ratio": g.ratio(d), "limited": g.limited(d), "admin": g.isAdminDevice(d.MAC), "rateKBps": g.effectiveRate(d)}
+	return map[string]any{"minor": g.db.Guard.minor(d.MAC), "guardUp": g.directionalRate(d, true), "guardDown": g.directionalRate(d, false), "device": d, "status": g.state(d), "ratio": g.ratio(d), "limited": g.limited(d), "admin": g.isAdminDevice(d.MAC), "rateKBps": g.effectiveRate(d)}
 }
 func (g *Gate) cleanupEphemeral() {
 	now := time.Now().Unix()
@@ -557,7 +571,18 @@ func (g *Gate) portalAPI(w http.ResponseWriter, r *http.Request) {
 	d.IP = peer(r)
 	d.LastSeen = time.Now().Unix()
 	g.enforceQuota(d)
+	lock := g.db.Guard.restriction(mac, time.Now())
+	if r.URL.Path == "/api/answer" {
+		g.answer(w, r, d, lock)
+		return
+	}
 	if r.Method == "GET" && r.URL.Path == "/api/status" {
+		var quiz *Quiz
+		if g.db.Config.Enabled && lock.Key != "" && !lock.punished() && !d.Banned && d.LimitReason == "" {
+			quiz = g.db.Guard.quiz(mac, lock.Key)
+		} else if lock.Key == "" {
+			delete(g.db.Guard.Tasks, mac)
+		}
 		c := g.db.Config
 		var pending *Request
 		for _, a := range g.db.Requests {
@@ -565,11 +590,15 @@ func (g *Gate) portalAPI(w http.ResponseWriter, r *http.Request) {
 				pending = a
 			}
 		}
-		reply(w, 200, map[string]any{"enabled": c.Enabled, "title": c.Title, "subtitle": c.Subtitle, "contact": c.Contact, "warning": c.Warning, "blockWarning": c.BlockWarning, "accent": c.Accent, "portalLogo": c.PortalLogo, "methods": c.Methods, "captchaProvider": c.CaptchaProvider, "captchaSite": c.CaptchaSite, "captchaScript": c.CaptchaScript, "state": g.publicDevice(d), "request": pending})
+		reply(w, 200, map[string]any{"guard": lock, "quiz": quiz, "serverTime": time.Now().Unix(), "enabled": c.Enabled, "title": c.Title, "subtitle": c.Subtitle, "contact": c.Contact, "warning": c.Warning, "blockWarning": c.BlockWarning, "accent": c.Accent, "portalLogo": c.PortalLogo, "methods": c.Methods, "captchaProvider": c.CaptchaProvider, "captchaSite": c.CaptchaSite, "captchaScript": c.CaptchaScript, "state": g.publicDevice(d), "request": pending})
 		return
 	}
 	if !g.db.Config.Enabled {
 		fail(w, errors.New("网络认证当前未开启"))
+		return
+	}
+	if lock.blocked() {
+		fail(w, errors.New("当前处于守护限制期间"))
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/challenge" {
@@ -656,10 +685,7 @@ func (g *Gate) portalAPI(w http.ResponseWriter, r *http.Request) {
 		a, exists := g.db.Accounts[v.Username]
 		accountExpiry = a.Expires
 		ok = exists && (a.Expires == 0 || a.Expires > time.Now().Unix()) && passwordOK(a.Hash, v.Password)
-		if ok && a.Quota != nil {
-			d.Quota = *a.Quota
-			g.enforceQuota(d)
-		}
+
 	case "captcha":
 		c, exists := g.challenges[v.ChallengeID]
 		delete(g.challenges, v.ChallengeID)
@@ -677,6 +703,31 @@ func (g *Gate) portalAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(g.attempts, key)
+	if v.Method == "account" {
+		s := &g.db.Guard
+		if old := s.Logins[mac]; old != "" && old != v.Username {
+			if _, protected := s.active("a:" + old); s.Enabled && protected {
+				fail(w, errors.New("请先由管理员解除原守护账号绑定"))
+				return
+			}
+		}
+		g.sample()
+		if q := g.db.Accounts[v.Username].Quota; q != nil {
+			d.Quota = *q
+			g.enforceQuota(d)
+		}
+		initMap(&s.Logins)
+		s.Logins[mac] = v.Username
+		if s.restriction(mac, time.Now()).punished() || d.LimitReason != "" {
+			d.Until = 0
+			if err := g.reconcile(); err != nil {
+				fail(w, err)
+				return
+			}
+			reply(w, 200, map[string]bool{"ok": true})
+			return
+		}
+	}
 	if e = g.grantUntil(d, accountExpiry); e != nil {
 		fail(w, e)
 		return
@@ -771,7 +822,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 		g.prepareRecovery(w, r, "enroll", g.db.Config.AdminName, g.db.Config.AdminHash)
 		return
 	}
-	if g.themeAPI(w, r) || g.updateAPI(w, r) || g.notificationsAPI(w, r) {
+	if g.guardAPI(w, r) || g.themeAPI(w, r) || g.updateAPI(w, r) || g.notificationsAPI(w, r) {
 		return
 	}
 	if r.Method == "GET" {
@@ -956,6 +1007,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			g.sample()
+			g.tracker.reset()
 			g.wrt.trial = time.Time{}
 			g.db.Config.Enabled = false
 			e = g.fw.cleanup()
@@ -1031,6 +1083,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			// 删除设备记录：下次扫描到该 MAC 时 device() 会重新创建一个全新设备
 			// （无信任、无封禁、无授权、无流量统计），等同新访客接入。
 			// 管理员权限（Config.AdminMACs）不在此清除，需单独走 admin-remove。
+			g.db.Guard.forget("d:" + v.MAC)
 			delete(g.db.Devices, v.MAC)
 		case "edit":
 			if len(v.Note) > 100 {
@@ -1053,6 +1106,7 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 	case "/admin-api/account":
 		var v struct {
 			Name, Password, Action string
+			GuardPlan              string
 			Expires                int64
 			Quota                  *Quota
 		}
@@ -1064,6 +1118,12 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if v.Action == "delete" {
+			for mac, name := range g.db.Guard.Logins {
+				if name == v.Name && g.db.Devices[mac] != nil {
+					g.db.Devices[mac].Until = 0
+				}
+			}
+			g.db.Guard.forget("a:" + v.Name)
 			delete(g.db.Accounts, v.Name)
 		} else {
 			if !strong(v.Password) {
@@ -1075,9 +1135,18 @@ func (g *Gate) adminAPI(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
+			if v.GuardPlan != "" {
+				if _, ok := g.db.Guard.Plans[v.GuardPlan]; !ok {
+					e = errors.New("守护计划不存在")
+					break
+				}
+				initMap(&g.db.Guard.Bindings)
+				g.db.Guard.Bindings["a:"+v.Name] = Binding{Plan: v.GuardPlan}
+			}
 			g.db.Accounts[v.Name] = Account{v.Name, passwordHash(v.Password), v.Expires, v.Quota}
 		}
 		g.event("account", "上网账号已更新")
+		e = g.reconcile()
 	case "/admin-api/decision":
 		var v struct{ ID, Action, Reason string }
 		if e = body(w, r, &v); e == nil {
@@ -1528,6 +1597,9 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		limit := int64(128 * 1024)
+		if r.URL.Path == "/admin-api/guard/features" || r.URL.Path == "/admin-api/guard/import" {
+			limit = 8 << 20
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/admin-api/portal-theme" {
 			limit = themeRequestLimit
 			if r.ContentLength > limit {
@@ -1557,6 +1629,8 @@ func staticFile(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	if strings.HasSuffix(name, ".css") {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	} else if strings.HasSuffix(name, ".txt") {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	} else if strings.HasSuffix(name, ".js") {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	} else {
@@ -1606,6 +1680,20 @@ func (g *Gate) portalHandler() http.Handler {
 		if openWrt && r.URL.Path != "/default-logo.png" && r.URL.Path != "/site-logo" && g.redirectSetup(w, r) {
 			return
 		}
+		if r.URL.Path == "/admin-access" || strings.HasPrefix(r.URL.Path, "/api/admin-access/") {
+			g.mu.Lock()
+			mac, _ := g.peerMAC(r)
+			restricted := g.db.Config.Enabled && g.db.Guard.restriction(mac, time.Now()).punished()
+			g.mu.Unlock()
+			if restricted {
+				if r.URL.Path == "/admin-access" {
+					http.Redirect(w, r, "/", http.StatusFound)
+				} else {
+					reply(w, 403, map[string]string{"error": "禁网期间不可访问"})
+				}
+				return
+			}
+		}
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
@@ -1643,7 +1731,9 @@ func (g *Gate) adminHandler() http.Handler {
 		if openWrt && r.URL.Path == "/" && g.redirectSetup(w, r) {
 			return
 		}
-		if r.URL.Path == "/ui/workspace.js" || r.URL.Path == "/ui/workspace.css" || r.URL.Path == "/ui/designer.js" || r.URL.Path == "/ui/designer.css" {
+		if r.URL.Path == "/guard.js" || r.URL.Path == "/guard.css" || r.URL.Path == "/OAF-LICENSE.txt" || r.URL.Path == "/OAF-NOTICE.txt" {
+			staticFile(w, r, r.URL.Path[1:])
+		} else if r.URL.Path == "/ui/workspace.js" || r.URL.Path == "/ui/workspace.css" || r.URL.Path == "/ui/designer.js" || r.URL.Path == "/ui/designer.css" {
 			staticFile(w, r, r.URL.Path[1:])
 		} else if r.URL.Path == "/portal-designer.js" || r.URL.Path == "/portal-theme.js" || r.URL.Path == "/portal-theme.css" {
 			staticFile(w, r, r.URL.Path[1:])
@@ -1828,6 +1918,7 @@ func main() {
 	g.mu.Unlock()
 	go g.loop()
 	go g.notificationLoop()
+	go g.captureLoop()
 	if !demo && !openWrt {
 		go g.watchHost()
 	}

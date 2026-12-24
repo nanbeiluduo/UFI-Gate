@@ -13,7 +13,7 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 开放热点连接后，访客先完成认证，再获得上网许可。管理后台独立运行，采用 HeroUI v3，支持跟随系统、浅色和深色模式，适配手机、平板和电脑。访客门户也提供这三种模式，默认跟随系统，在 Logo 右侧切换并独立记忆选择。
 
-**当前版本：`2.1.1`。** ARM 与 OpenWrt 同步修复访客页组件错位，优化门户设计器的属性分组和子模块导航。
+**当前版本：`2.2.0`。** ARM 与 OpenWrt 同步新增未成年守护、答题解锁和独立流量监控，支持按设备或账号管理上网时间、流量和网速。
 
 官网与在线演示：<https://nanbeiluduo.github.io/UFI-Gate/> 。可以在浏览器里试用认证门户和管理后台，无需设备。
 
@@ -29,8 +29,8 @@ WiFi Captive Portal · 设备准入 · 流量配额
 
 | 输出 | 下载文件 |
 | --- | --- |
-| `armv7l` / `armv8l` | `UFI-Gate-2.1.1-arm32.js` |
-| `aarch64` / `arm64` | `UFI-Gate-2.1.1-arm64.js` |
+| `armv7l` / `armv8l` | `UFI-Gate-2.2.0-arm32.js` |
+| `aarch64` / `arm64` | `UFI-Gate-2.2.0-arm64.js` |
 
 ARM32 使用 `GOARCH=arm GOARM=7,softfloat CGO_ENABLED=0`，不依赖设备的动态链接器或硬浮点支持；要求 ARMv7 或更高的 32 位执行环境。`armv8l` 应选择 ARM32 包，不能通过跳过架构检测运行 ARM64 二进制。其他架构会在写入服务前被拒绝。
 
@@ -51,6 +51,8 @@ ARM32 使用 `GOARCH=arm GOARM=7,softfloat CGO_ENABLED=0`，不依赖设备的�
 安装器建议控制在 5 MiB 内，请勿同时导入两种架构。完整步骤、配置口径和故障处理见 [安装与管理指南](docs/INSTALL.md)。
 
 ### 参考文档索引
+
+- [未成年守护、答题与流量监控](docs/GUARD.md) · [Go 流量识别引擎与离线回放](docs/DPI.md)。插件不自带特征库，请从 [OAF 官网](https://www.openappfilter.com/) 下载并在「流量监控」中上传。
 
 按使用场景查阅以下文档；日常安装从「安装与管理指南」开始，接口配置错误优先查看「热点接口与网关修复」。
 
@@ -157,6 +159,7 @@ node tests/ui-test.cjs
 
 | 版本 | 说明 |
 | --- | --- |
+| `2.2.0` | ARM 与 OpenWrt 同步新增未成年守护、答题解锁和独立流量监控，支持按设备或账号管理上网时间、流量和网速。[详情](docs/releases/v2.2.0.md) |
 | `2.1.1` | ARM 与 OpenWrt 同步修复访客页组件错位，优化门户设计器的属性分组和子模块导航。[详情](docs/releases/v2.1.1.md) |
 | `2.1.0` | ARM 和 OpenWrt 同步升级可视化门户设计器，新增拖拽排版、六套模板、图片裁切和定时弹窗公告。[详情](docs/releases/v2.1.0.md) |
 | `2.0.0` | UFI-TOOLS 与 OpenWrt 首次同步发布正式版，新增三种显示主题、实时流量图和 OpenWrt 在线更新。[详情](docs/releases/v2.0.0.md) |
@@ -208,4 +211,4 @@ GitHub Actions 自动运行 Go 测试、静态与语法检查、浏览器回归�
 
 ## 许可与致谢
 
-原创代码按 [MIT License](LICENSE) 提供。`vendor/` 内的 Go 密码库按其原有许可证分发。感谢 [UFI-TOOLS](https://github.com/kanoqwq/UFI-TOOLS) 提供宿主接口；本项目是独立插件，与上游不存在官方隶属关系。
+原创代码按 [MIT License](LICENSE) 提供。包含 [OpenAppFilter](https://github.com/destan19/OpenAppFilter) 改编代码的组合构建按 GPL-2.0-or-later 分发，见[版权与免责声明](backend/web/OAF-NOTICE.txt)和 [GPL v2 全文](backend/web/OAF-LICENSE.txt)。`vendor/` 内的 Go 密码库按其原有许可证分发。感谢 [UFI-TOOLS](https://github.com/kanoqwq/UFI-TOOLS) 提供宿主接口；本项目是独立插件，与上游不存在官方隶属关系。

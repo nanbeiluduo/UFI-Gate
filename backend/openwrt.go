@@ -196,6 +196,9 @@ func (g *Gate) wrtRules(setup bool) (string, error) {
 			line("  ip daddr %s tcp dport 80 redirect to :8090", ip)
 		}
 		for _, d := range devices {
+			if g.state(d) == "quota" || d.Banned {
+				line("  ether saddr %s tcp dport 80 redirect to :8090", d.MAC)
+			}
 			if g.allowed(d) {
 				line("  ether saddr %s ip saddr %s return", d.MAC, d.IP)
 			}
@@ -238,7 +241,7 @@ func (g *Gate) wrtRules(setup bool) (string, error) {
 			line("  ip daddr %s drop", ip)
 		}
 		for _, d := range devices {
-			if rate := g.effectiveRate(d); rate > 0 {
+			if rate := g.directionalRate(d, true); rate > 0 {
 				line("  ether saddr %s ip saddr %s limit rate over %d kbytes/second drop", d.MAC, d.IP, rate)
 			}
 		}
@@ -263,7 +266,7 @@ func (g *Gate) wrtRules(setup bool) (string, error) {
 			if d.Banned || g.state(d) == "quota" {
 				line("  ip daddr %s drop", d.IP)
 			}
-			if rate := g.effectiveRate(d); rate > 0 {
+			if rate := g.directionalRate(d, false); rate > 0 {
 				line("  ip daddr %s limit rate over %d kbytes/second drop", d.IP, rate)
 			}
 		}

@@ -38,6 +38,8 @@ jobs:
           node --check backend/web/portal-theme.js
           node --check backend/web/portal-designer.js
           node --check tests/portal-theme-ui-test.cjs
+          node --check tests/guard-ui-test.cjs
+          node --check backend/web/guard.js
           node --check backend/web/admin.js
           node --check backend/web/admin-ui.js
           node --check tests/admin-layout-ui-test.cjs
@@ -70,6 +72,7 @@ jobs:
           npx playwright install --with-deps chromium
           go build -mod=vendor -buildvcs=false -o ufi-gate-demo ./backend
           node tests/portal-theme-ui-test.cjs
+          GUARD_FULL=1 node tests/guard-ui-test.cjs
           node tests/admin-layout-ui-test.cjs
           node tests/update-ui-test.cjs
           node tests/management-ui-test.cjs

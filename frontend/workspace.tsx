@@ -8,7 +8,7 @@ import {flushSync} from 'react-dom'
 import {Button, Card, Chip} from '@heroui/react'
 import {AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid} from 'recharts'
 import {
-  Activity, LayoutGrid, Smartphone, ClipboardCheck, Users, Fingerprint, Globe2, Palette, PanelsTopLeft,
+  ShieldCheck, BookOpen, ChartNoAxesCombined, Activity, LayoutGrid, Smartphone, ClipboardCheck, Users, Fingerprint, Globe2, Palette, PanelsTopLeft,
   Bell, Settings2, Download, ScrollText, Info, Sun, Moon, Monitor, PanelLeftClose, PanelLeftOpen,
   X, LogOut, ArrowDownLeft, ArrowUpRight, HardDrive, CheckCheck, type LucideIcon
 } from 'lucide-react'
@@ -16,7 +16,7 @@ import './workspace.css'
 
 const icons:Record<string,LucideIcon> = {
   dashboard:LayoutGrid, devices:Smartphone, approvals:ClipboardCheck, accounts:Users, auth:Fingerprint,
-  policy:Globe2, appearance:Palette, designer:PanelsTopLeft, push:Bell, system:Settings2, updates:Download,
+  guard:ShieldCheck,bank:BookOpen,monitor:ChartNoAxesCombined,policy:Globe2, appearance:Palette, designer:PanelsTopLeft, push:Bell, system:Settings2, updates:Download,
   logs:ScrollText, about:Info
 }
 const themes = [['system','跟随系统',Monitor],['light','浅色',Sun],['dark','深色',Moon]] as const
