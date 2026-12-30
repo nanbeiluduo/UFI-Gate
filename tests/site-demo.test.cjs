@@ -80,4 +80,22 @@ assert.strictEqual(empty.stars, 0);
 assert.strictEqual(empty.downloads, null);
 assert.strictEqual(empty.release, null);
 
+const isolated = engine.createPreview();
+isolated.reset();
+isolated.connect('phone');
+isolated.requestApproval('phone', '小林', '演示');
+assert.strictEqual(isolated.load().requests.length, 1);
+assert.strictEqual(engine.load().requests.length, 0);
+assert.strictEqual(engine.createPreview().load().devices.phone.connected, false);
+
+const stable = { tag_name: 'v2.3.0', body: '# UFI-Gate v2.3.0\r\n\r\n**第一段**\r\n继续。\r\n\r\n## 安装包\r\n附件' };
+const upcoming = { tag_name: 'v2.4.0', draft: true };
+const preview = { tag_name: 'v2.5.0', prerelease: true };
+const history = github.summarize(null, [upcoming, preview, stable, {tag_name:'v2.2.0'}], stable).history;
+assert.deepStrictEqual(history.map(item => item.tag), ['v2.3.0', 'v2.2.0']);
+assert.strictEqual(history[0].summary, '第一段继续。');
+assert.strictEqual(history[0].htmlUrl, github.RELEASES + '/tag/v2.3.0');
+assert.strictEqual(github.summarize(null, [upcoming, preview], null).release, null);
+assert.strictEqual(github.excerpt('访客[门户](https://example.org)\n## 安装'), '访客门户');
+
 console.log('site demo tests passed');

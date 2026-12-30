@@ -1,4 +1,5 @@
 /dist/
+/site/device/
 /demo-state/
 /ufi-gate-demo
 /ufi-gate-arm64

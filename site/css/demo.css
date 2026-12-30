@@ -1,3 +1,13 @@
+.demo-page .rail button, .visit-form input {
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px;
+}
+.demo-page .rail button:hover { border-color: var(--accent) }
+.demo-page .modes button[aria-pressed="true"] { background: #2165ee; border-color: #2165ee }
+.demo-page .rail #act-connect { color: var(--accent); background: var(--tint); width: 100% }
+.visit-form input { min-width: 0 }
+.rail p, .rail ol { margin: 10px 0 }
+.rail { font-size: 14px; overflow-wrap: anywhere }
+.stage { background: var(--subtle) }
 .studio { height: calc(100dvh - 128px); min-height: 640px; display: grid; grid-template-rows: minmax(0, 1fr); }
 .demo-banner {
   display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap;
@@ -51,8 +61,11 @@
 #bezel[data-kind="phone"] #screen, #bezel[data-kind="tablet"] #screen { border-radius: 24px; }
 #bezel[data-kind="pc"] #screen, #bezel[data-kind="admin"] #screen { border-radius: 12px; }
 @media (max-width: 980px) {
-  .studio { min-height: auto; }
+  .studio { height: auto; min-height: auto; }
+  .stage { height: 78dvh }
+  .rail { overflow: visible; }
+  .demo-banner { padding: 10px 5%; gap: 4px }
   .studio-body { grid-template-columns: 1fr; }
   .rail { border-right: 0; border-top: 1px solid var(--line); }
-  .stage { min-height: 82vh; order: -1; }
+  .stage { min-height: 520px; order: -1; }
 }

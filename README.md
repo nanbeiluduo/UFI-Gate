@@ -201,7 +201,7 @@ node tests/ui-test.cjs
 | [tools/update-sign/](tools/update-sign/) | 更新清单签名与验签 |
 | [.github/workflows/](.github/workflows/) | CI 检查、多平台构建、QEMU 测试与 Release 发布 |
 | `docs/` | 安装指南、功能说明、测试记录与版本发布说明 |
-| `site/` | 官网与交互演示的静态页面，由 GitHub Actions 发布到 GitHub Pages |
+| `site/` | 官网与交互演示。运行 `node scripts/pages_preview.cjs` 从 `backend/web/` 生成演示资源，再打开 `site/index.html`。GitHub Pages 部署时自动生成。 |
 
 GitHub Actions 自动运行 Go 测试、静态与语法检查、浏览器回归、多平台构建、安装器校验及 QEMU 测试。
 

@@ -23,8 +23,8 @@
     bezel.style.width = outerW + 'px';
     bezel.style.height = outerH + 'px';
     bezel.dataset.kind = mode;
-    const maxW = Math.max(280, stage.clientWidth - 28);
-    const maxH = Math.max(460, stage.clientHeight - 28);
+    const maxW = Math.max(260, stage.clientWidth - 28);
+    const maxH = Math.max(440, stage.clientHeight - 56);
     const scale = Math.min(1, maxW / outerW, maxH / outerH);
     bezel.style.transform = 'scale(' + scale + ')';
     wrap.style.width = Math.round(outerW * scale) + 'px';

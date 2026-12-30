@@ -3,7 +3,7 @@
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.UFIDemo = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createDemo(isolated = false) {
   const KEY = 'ufi-gate-demo-state-v1';
   const MiB = 1048576;
   const RECOVERY_KEY = 'DEMO-RECOVERY-KEY';
@@ -21,7 +21,10 @@
       removeItem: (k) => m.delete(k)
     };
   }
-  const storage = typeof localStorage !== 'undefined' ? localStorage : memoryStorage();
+  function browserStorage() {
+    try { return localStorage; } catch { return memoryStorage(); }
+  }
+  const storage = isolated ? memoryStorage() : browserStorage();
 
   function now() { return Math.floor(Date.now() / 1000); }
   function uid() { return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -126,7 +129,7 @@
   }
 
   function notify() {
-    if (typeof window === 'undefined') return;
+    if (isolated || typeof window === 'undefined') return;
     window.dispatchEvent(new CustomEvent('ufi-demo-change'));
     const msg = { type: 'ufi-demo-state' };
     const origin = window.location.origin;
@@ -828,6 +831,7 @@
   }
 
   return {
+    createPreview: () => createDemo(true),
     KEY, MiB, PRESETS, RECOVERY_KEY,
     load, reset, update, seed,
     connect, disconnect, setUI, ensureCaptcha, renewCaptcha,

@@ -53,6 +53,11 @@ jobs:
           node --check site/js/github.js
           node --check site/js/demo.js
           node --check site/js/theme.js
+          node --check site/js/preview.js
+          node --check site/js/device-bridge.js
+          node --check site/js/preview-api.js
+          node --check scripts/pages_preview.cjs
+          node --check scripts/pages_releases.cjs
           node tests/site-demo.test.cjs
           sh -n packaging/arm/service.sh
           sh -n packaging/arm/emergency-recover.sh
@@ -71,6 +76,7 @@ jobs:
           npm install --no-save playwright@1.62.1
           npx playwright install --with-deps chromium
           go build -mod=vendor -buildvcs=false -o ufi-gate-demo ./backend
+          node tests/site-preview-ui-test.cjs
           node tests/portal-theme-ui-test.cjs
           GUARD_FULL=1 node tests/guard-ui-test.cjs
           node tests/admin-layout-ui-test.cjs

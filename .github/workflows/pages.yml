@@ -6,7 +6,14 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/pages.yml'
+      - 'scripts/pages_releases.cjs'
+      - 'scripts/pages_preview.cjs'
+      - 'backend/web/**'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Publish release']
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -19,6 +26,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -32,7 +40,15 @@ jobs:
           node --check site/js/github.js
           node --check site/js/demo.js
           node --check site/js/theme.js
+          node --check site/js/preview.js
+          node --check site/js/device-bridge.js
+          node --check site/js/preview-api.js
+          node scripts/pages_preview.cjs
           node tests/site-demo.test.cjs
+      - name: Snapshot published releases for visitors without GitHub API access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/pages_releases.cjs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
