@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目统计 · UFI-Gate</title>
+  <meta name="description" content="查看 UFI-Gate 的 GitHub 星标、各版本与平台下载量、提交活动和代码语言分布。">
+  <link rel="icon" href="assets/gate.png">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/stats.css">
+  <link rel="stylesheet" href="css/traffic.css">
+  <script>
+    try {
+      const theme = localStorage.getItem('ufi-site-theme');
+      if (['dark','light'].includes(theme)) document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 17v3m-4 0h8"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2 15 8.4l7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 8v1q0 3 3 3h6q3 0 3-3V8m-6 4v4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+  <a class="skip" href="#content">跳到内容</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="assets/gate.png" width="34" height="34" alt="">UFI-Gate</a>
+      <nav class="nav" id="navigation" aria-label="主导航">
+        <a href="index.html#try">在线体验</a>
+        <a href="index.html#features">功能介绍</a>
+        <a href="index.html#download">下载与安装</a>
+        <a href="index.html#updates">更新记录</a>
+        <a href="stats.html" aria-current="page">项目统计</a>
+        <a href="index.html#docs">文档</a>
+      </nav>
+      <div class="header-actions">
+        <a class="github" href="https://github.com/nanbeiluduo/UFI-Gate" aria-label="GitHub 仓库" target="_blank" rel="noopener">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a11.8 11.8 0 0 0-3.73 23c.59.11.81-.25.81-.57v-2.27c-3.29.72-3.98-1.4-3.98-1.4-.54-1.36-1.31-1.72-1.31-1.72-1.08-.74.08-.72.08-.72 1.18.09 1.81 1.22 1.81 1.22 1.05 1.8 2.76 1.28 3.43.98.11-.76.41-1.28.75-1.57-2.63-.3-5.39-1.32-5.39-5.85 0-1.29.46-2.35 1.22-3.18-.12-.3-.53-1.5.12-3.13 0 0 1-.32 3.25 1.21a11.3 11.3 0 0 1 5.92 0c2.25-1.53 3.24-1.21 3.24-1.21.65 1.63.24 2.83.12 3.13.76.83 1.22 1.89 1.22 3.18 0 4.55-2.77 5.55-5.41 5.84.43.37.81 1.09.81 2.2v3.29c0 .32.22.69.82.57A11.8 11.8 0 0 0 12 .5Z"/></svg>
+          <span>GitHub</span><svg aria-hidden="true" class="icon"><use href="#i-out"/></svg>
+        </a>
+        <button type="button" id="theme-toggle" data-icons aria-label="切换主题"><svg aria-hidden="true" class="icon"><use href="#i-sun"/></svg><svg aria-hidden="true" class="icon"><use href="#i-moon"/></svg><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg></button>
+        <button id="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="navigation"><svg aria-hidden="true" class="icon"><use href="#i-menu"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="wrap">
+    <div class="heading">
+      <h1>项目统计</h1>
+      <div class="sync"><span role="status" id="sync">正在获取 GitHub 数据</span>
+        <button type="button" id="refresh" title="重新获取 GitHub 数据"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
+      </div>
+    </div>
+    <noscript>请启用 JavaScript 查看 GitHub 数据。</noscript>
+    <div class="overview">
+      <section class="stars">
+        <svg id="skyline" aria-hidden="true" viewBox="0 0 480 230" preserveAspectRatio="none"></svg>
+        <h2><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> GitHub Stars</h2>
+        <strong id="stars">—</strong>
+        <a href="https://github.com/nanbeiluduo/UFI-Gate" class="give-star">去 GitHub 点星 <svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+        <div class="social">
+          <a href="https://github.com/nanbeiluduo/UFI-Gate/forks"><svg class="icon" aria-hidden="true"><use href="#i-fork"/></svg> Forks <b id="forks">—</b></a>
+          <a href="https://github.com/nanbeiluduo/UFI-Gate/watchers"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg> Watchers <b id="watchers">—</b></a>
+        </div>
+      </section>
+      <section class="platform">
+        <div class="section-head"><h2>平台下载分布</h2><a href="index.html#download">下载插件 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+        <div class="distribution">
+          <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true" id="donut"></svg>
+            <div><strong id="packages">—</strong>安装与更新包</div>
+          </div>
+          <div id="platforms"></div>
+        </div>
+      </section>
+    </div>
+    <section class="versions">
+      <div class="section-head">
+        <h2>版本下载量</h2>
+        <div class="filters">
+          <div class="switch" role="group" aria-label="下载类型">
+            <button aria-pressed="true" data-kind="packages">安装与更新包</button>
+            <button aria-pressed="false" data-kind="all">全部附件</button>
+          </div>
+          <select id="range" aria-label="版本范围">
+            <option value="12">最近 12 版</option>
+            <option value="6">最近 6 版</option>
+            <option value="0">全部版本</option>
+          </select>
+        </div>
+      </div>
+      <div class="chart-info"><div id="legend"></div><span id="range-total"></span></div>
+      <p id="scroll-hint" hidden>左右滑动查看更多版本</p>
+      <div id="chart" aria-label="各版本累计下载次数" role="group"></div>
+      <div id="detail" aria-live="polite"></div>
+    </section>
+    <section id="traffic" aria-labelledby="traffic-title">
+      <div class="section-head">
+        <h2 id="traffic-title">GitHub 仓库流量</h2>
+        <span id="traffic-time">等待首次同步</span>
+      </div>
+      <p id="traffic-empty">首次同步后，这里会显示仓库近 14 天的浏览量、访客数和克隆量。</p>
+      <div id="traffic-body" hidden>
+        <div class="traffic-summary" id="traffic-summary"></div>
+        <div id="traffic-trends">
+          <div class="filters">
+            <div class="switch" role="group" aria-label="仓库流量指标">
+              <button data-flow="views" aria-pressed="true">浏览趋势</button>
+              <button data-flow="clones" aria-pressed="false">克隆趋势</button>
+            </div>
+            <select id="traffic-range" aria-label="流量时间范围">
+              <option value="14">近 14 天</option>
+              <option value="30">近 30 天</option>
+              <option value="90">近 90 天</option>
+              <option value="0">全部记录</option>
+            </select>
+          </div>
+          <div id="traffic-readout" aria-live="polite"></div>
+          <div id="traffic-plot" role="slider" tabindex="0" aria-label="按日期查看仓库流量" aria-valuemin="0"></div>
+          <p id="traffic-note"></p>
+        </div>
+        <div id="rankings">
+          <div><h3>访问来源</h3><div id="referrers"></div></div>
+          <div><h3>热门内容</h3><div id="paths"></div></div>
+        </div>
+      </div>
+    </section>
+    <div class="development">
+      <section>
+        <div class="section-head"><h2>提交活动</h2><a href="https://github.com/nanbeiluduo/UFI-Gate/commits/">提交记录 <svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+        <div id="activity"></div>
+      </section>
+      <section>
+        <div class="section-head"><h2>代码语言</h2><span>按代码字节数</span></div>
+        <div id="languages"></div>
+      </section>
+    </div>
+    <section class="repository">
+      <div class="section-head"><h2>仓库概况</h2><span id="age"></span></div>
+      <div id="metrics"></div>
+    </section>
+    <details id="about">
+      <summary>数据来源与统计口径</summary>
+      <p>数据来自 <a href="https://github.com/nanbeiluduo/UFI-Gate">GitHub 公开仓库</a>。页面打开时检查更新，保持可见时每 5 分钟刷新星标和下载量，每小时刷新开发数据。接口限流或离线时保留上次成功的数据。</p>
+      <p>按公开 Release（含预发布）的附件累计下载次数统计。ARM 包含 JS 安装器与更新包，OpenWrt 包含 APK 和离线包。全部附件还包括源码包、更新清单、签名和校验文件等。重复下载会重复计数，无法推算独立用户或安装设备数。</p>
+      <p>版本按发布时间排列，每根柱子表示该版本至今的下载量。提交总数来自默认分支，活动图按周汇总非合并提交，可能有延迟。Watchers 统计订阅仓库通知的人数。</p>
+      <p>仓库流量按 UTC 日期统计，每 6 小时同步一次，不含官网访问量。近 14 天的独立访客和独立克隆者由 GitHub 按整个周期去重。克隆只计完整克隆。来源和热门内容各列出近 14 天浏览量最高的 10 项，GitHub 每日更新排行。接口未返回的日期留空。</p>
+      <div id="timestamps"></div>
+      <div id="traffic-times"></div>
+    </details>
+  </main>
+  <footer class="wrap">
+    <div>UFI-Gate · <a href="https://github.com/nanbeiluduo/UFI-Gate/blob/main/LICENSE">MIT License</a></div>
+    <nav><a href="index.html">返回首页</a><a href="index.html#updates">更新记录</a><a href="https://github.com/nanbeiluduo/UFI-Gate">GitHub</a></nav>
+  </footer>
+  <script src="js/navigation.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/github.js"></script>
+  <script src="js/stats-api.js"></script>
+  <script src="js/stats-data.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/traffic-data.js"></script>
+  <script src="js/traffic.js"></script>
+</body>
+</html>

@@ -1,19 +1,6 @@
 (() => {
   const $ = selector => document.querySelector(selector);
   const icon = id => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-  const menu = $('#menu');
-  function toggleMenu(open) {
-    $('#navigation').classList.toggle('open', open);
-    menu.setAttribute('aria-expanded', String(open));
-  }
-  document.addEventListener('click', e => toggleMenu(menu.contains(e.target) && menu.getAttribute('aria-expanded') !== 'true'));
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
-      toggleMenu(false);
-      menu.focus();
-    }
-  });
-
   // Two fans of fine curves frame the console without covering its controls.
   function waves() {
     let paths = '';

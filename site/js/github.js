@@ -143,6 +143,10 @@
     if (n == null || !Number.isFinite(Number(n))) return '—';
     return new Intl.NumberFormat('zh-CN').format(Number(n));
   }
+  function attachmentCount(rows) {
+    if (!Array.isArray(rows)) return null;
+    return rows.reduce((total, row) => total + row.arm64 + row.arm32 + row.openwrt + row.other, 0);
+  }
   function formatBytes(n) {
     n = Number(n) || 0;
     if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MiB';
@@ -182,14 +186,18 @@
   function render(result) {
     const summary = result.summary;
     renderNotes(summary);
-    document.querySelectorAll('[data-star]').forEach((el) => { el.textContent = formatCount(summary.stars); });
-    document.querySelectorAll('[data-downloads]').forEach((el) => { el.textContent = formatCount(summary.downloads); });
+    const stats = globalThis.UFIStatsData;
+    const stars = summary.stars ?? stats?.repo?.value.stars;
+    const downloads = summary.downloads ?? attachmentCount(stats?.releases?.value);
+    document.querySelectorAll('[data-star]').forEach((el) => { el.textContent = formatCount(stars); });
+    document.querySelectorAll('[data-downloads]').forEach((el) => { el.textContent = formatCount(downloads); });
     const meta = document.getElementById('release-meta');
     const actions = document.getElementById('download-actions');
     const fallback = document.getElementById('download-fallback');
     const status = document.getElementById('gh-status');
     if (status) {
-      if (result.source === 'snapshot') status.textContent = '显示官网部署时的 GitHub 发布记录，最新信息以发行页为准。';
+      if (result.source === 'snapshot') status.textContent = '当前显示官网保存的 GitHub 快照，最新版本以发行页为准。';
+      else if (stats && (summary.stars == null || summary.downloads == null)) status.textContent = '部分统计来自官网快照，可在项目统计页查看更新时间。';
       else if (result.stale) status.textContent = '接口暂时不可用，显示的是这台浏览器上次成功获取的数字。';
       else if (result.source === 'cache') status.textContent = '数字来自 GitHub 公开接口，并在这台浏览器里缓存了几分钟。';
       else status.textContent = '数字来自 GitHub 公开接口。';
@@ -246,6 +254,6 @@
     }
   }
   return {
-    REPO, RELEASES, REPO_URL, excerpt, summarize, load, render, renderFailure, start, formatCount, formatBytes, archOf
+    REPO, RELEASES, REPO_URL, excerpt, summarize, load, render, renderFailure, start, formatCount, formatBytes, archOf, attachmentCount
   };
 });

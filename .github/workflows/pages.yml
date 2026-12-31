@@ -7,9 +7,13 @@ on:
       - 'site/**'
       - '.github/workflows/pages.yml'
       - 'scripts/pages_releases.cjs'
+      - 'scripts/pages_stats.cjs'
+      - 'scripts/pages_traffic.cjs'
       - 'scripts/pages_preview.cjs'
       - 'backend/web/**'
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
   workflow_run:
     workflows: ['Publish release']
     types: [completed]
@@ -17,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
   pages: write
   id-token: write
 
@@ -33,11 +38,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Check site scripts
         run: |
           node --check site/js/engine.js
           node --check site/js/sim.js
           node --check site/js/github.js
+          node --check site/js/navigation.js
+          node --check site/js/stats.js
+          node --check scripts/pages_stats.cjs
+          node tests/site-stats.test.cjs
+          node --check site/js/traffic.js
+          node tests/site-traffic.test.cjs
           node --check site/js/demo.js
           node --check site/js/theme.js
           node --check site/js/preview.js
@@ -49,6 +62,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/pages_releases.cjs
+      - name: Refresh public project statistics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/pages_stats.cjs
+      - name: Restore public traffic history
+        if: github.ref == 'refs/heads/main' && github.repository == 'nanbeiluduo/UFI-Gate'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/pages-traffic.json
+          key: pages-traffic-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pages-traffic-v1-
+      - name: Collect repository traffic aggregates
+        if: github.ref == 'refs/heads/main' && github.repository == 'nanbeiluduo/UFI-Gate'
+        env:
+          GH_TRAFFIC_TOKEN: ${{ secrets.GH_TRAFFIC_TOKEN }}
+        run: node scripts/pages_traffic.cjs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

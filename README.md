@@ -202,6 +202,10 @@ node tests/ui-test.cjs
 | [.github/workflows/](.github/workflows/) | CI 检查、多平台构建、QEMU 测试与 Release 发布 |
 | `docs/` | 安装指南、功能说明、测试记录与版本发布说明 |
 | `site/` | 官网与交互演示。运行 `node scripts/pages_preview.cjs` 从 `backend/web/` 生成演示资源，再打开 `site/index.html`。GitHub Pages 部署时自动生成。 |
+| `site/stats.html` | 项目统计页可直接在浏览器打开，展示 GitHub 星标、各平台与版本的下载量和开发活动。运行 `node scripts/pages_stats.cjs` 可更新离线快照，Pages 部署时自动执行。 |
+| `scripts/pages_traffic.cjs` | Pages 每 6 小时及官网部署时尝试同步 GitHub 仓库流量。首次成功同步前显示等待提示。脚本仅在构建阶段读取 Actions 机密 `GH_TRAFFIC_TOKEN`，网页只读取汇总快照。 |
+
+仓库流量来自 [GitHub 流量接口](https://docs.github.com/zh/rest/metrics/traffic)，统计仓库访问和完整克隆，不含官网访问。维护者可配置仅限本仓库、管理权限只读的细粒度令牌。启用后会公开近 14 天的汇总、来源站点、热门仓库路径及逐日浏览和克隆趋势。独立人数按 GitHub 的 14 天口径显示，历史从首次采集开始积累。构建时合并上次官网快照和 Actions 缓存，单项采集失败时保留已有数据。如果两份历史均丢失，只能重新获取最近 14 天。
 
 GitHub Actions 自动运行 Go 测试、静态与语法检查、浏览器回归、多平台构建、安装器校验及 QEMU 测试。
 

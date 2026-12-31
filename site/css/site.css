@@ -46,7 +46,7 @@ button { background: none; border: none; padding: 0 }
 .nav { gap: clamp(18px, 2.6vw, 42px); font-size: 14px; font-weight: 500 }
 .nav a, .github, .star { color: inherit }
 .brand:hover, .nav a:hover, .github:hover, .star:hover, .btn:hover { text-decoration: none }
-.nav a:hover, .github:hover, .star:hover { color: var(--accent) }
+.nav a:hover, .nav a[aria-current=page], .github:hover, .star:hover { color: var(--accent) }
 .header-actions, .github, .star { gap: 8px; font-size: 15px; font-weight: 600 }
 .github .icon { color: var(--muted); width: 15px }
 .github:after, .star:before { content: ""; height: 20px; width: 1px; background: var(--line); margin-left: 10px }
@@ -123,10 +123,12 @@ footer nav { gap: 20px }
   .hero p { margin-top: 12px }
   .hero-actions { margin-top: 24px }
 }
+@media(max-width: 990px) {
+  .nav { gap: 15px }
+}
 @media(max-width: 920px) {
   .features, .docs { gap: 20px }
   .platforms { grid-template-columns: 1fr }
-  .nav { gap: 15px }
   #release-list article { gap: 20px; grid-template-columns: 110px 1fr auto }
 }
 @media(max-width: 800px) {

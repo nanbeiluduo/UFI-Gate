@@ -51,6 +51,12 @@ jobs:
           node --check site/js/engine.js
           node --check site/js/sim.js
           node --check site/js/github.js
+          node --check site/js/navigation.js
+          node --check site/js/stats.js
+          node --check scripts/pages_stats.cjs
+          node tests/site-stats.test.cjs
+          node --check site/js/traffic.js
+          node tests/site-traffic.test.cjs
           node --check site/js/demo.js
           node --check site/js/theme.js
           node --check site/js/preview.js
@@ -77,6 +83,8 @@ jobs:
           npx playwright install --with-deps chromium
           go build -mod=vendor -buildvcs=false -o ufi-gate-demo ./backend
           node tests/site-preview-ui-test.cjs
+          node tests/site-stats-ui-test.cjs
+          node tests/site-traffic-ui-test.cjs
           node tests/portal-theme-ui-test.cjs
           GUARD_FULL=1 node tests/guard-ui-test.cjs
           node tests/admin-layout-ui-test.cjs

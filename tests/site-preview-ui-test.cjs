@@ -34,6 +34,10 @@ async function test(browser) {
   await page.clock.install();
   await page.goto(base);
   const snapshot = await page.evaluate(() => window.UFIReleases.summary);
+  const stats = await page.evaluate(() => window.UFIStatsData);
+  assert.equal(await page.textContent('#stats [data-star]'), stats.repo.value.stars.toLocaleString('zh-CN'));
+  const downloads = stats.releases.value.reduce((n,r) => n+r.arm64+r.arm32+r.openwrt+r.other,0);
+  assert.equal(await page.textContent('#stats [data-downloads]'), downloads.toLocaleString('zh-CN'));
   assert.equal(await page.textContent('[data-version]'), snapshot.release.tag);
   assert.equal(await page.locator('#release-list article').count(), 3);
   assert.equal(await page.locator('#release-list p').first().textContent(), snapshot.release.summary);
@@ -192,6 +196,14 @@ async function test(browser) {
   assert.equal(await page.textContent('[data-version]'), published.tag_name);
   assert.equal(await page.locator('#release-list a').first().getAttribute('href'), RELEASES + '/tag/v8.0.3');
   assert.equal(await page.getAttribute('#download-actions a','href'), published.assets[0].browser_download_url);
+  await page.click('#menu');
+  await page.click('#navigation a[href="stats.html"]');
+  await page.waitForURL(base + 'stats.html');
+  await page.click('#menu');
+  await page.click('#navigation a[href="index.html#updates"]');
+  await page.waitForURL(base + 'index.html#updates');
+  await page.click('#stats a[href="stats.html"]');
+  await page.waitForURL(base + 'stats.html');
   assert.deepEqual(errors, []);
 }
 

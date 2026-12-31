@@ -1,0 +1,42 @@
+#traffic-empty, #traffic-note, #rankings p, #traffic-times { color: var(--muted); font-size: 13px; margin-top: 14px }
+#traffic-times { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 12px }
+.traffic-summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px 0; margin: 26px 0 }
+.traffic-summary > div { color: var(--muted); padding-left: 25px; border-left: 1px solid var(--line) }
+.traffic-summary > div:first-child { padding-left: 0; border: none }
+.traffic-summary strong { font-size: clamp(22px, 3vw, 32px); font-weight: 620; display: block; color: var(--ink); letter-spacing: -.035em }
+#traffic-trends { padding: 22px 0; border-block: 1px solid var(--line) }
+#traffic .filters { justify-content: space-between; flex-wrap: wrap }
+#traffic .switch button:disabled { cursor: default; opacity: .55 }
+#traffic-range { font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer }
+#traffic-readout { margin: 17px 0 12px; display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13px; align-items: center }
+#traffic-readout time { color: var(--muted) }
+#traffic-readout .volume::before, #traffic-readout .unique::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--arm64) }
+#traffic-readout .unique::before { background: var(--arm32) }
+#traffic-plot { position: relative; height: 194px; cursor: crosshair; touch-action: pan-y; user-select: none }
+#traffic-plot text { font-size: 12px; fill: var(--muted) }
+#day-marker { position: absolute; top: 12px; bottom: 34px; border-left: 1px dashed var(--muted); opacity: .6; pointer-events: none }
+#traffic-note { margin-top: 6px; font-size: 12px }
+#rankings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 40px; margin-top: 24px }
+#rankings h3 { font-size: 16px; margin-bottom: 12px }
+#rankings ol { list-style: none; margin: 0; padding: 0; font-size: 13px }
+#rankings li, #rankings > div > div > div { display: grid; grid-template-columns: minmax(0,1fr) 62px 62px; gap: 6px; text-align: right; align-items: center }
+#rankings li { margin-top: 6px; padding: 9px 8px; background: linear-gradient(to right, color-mix(in srgb, var(--bar) 10%,transparent) var(--share), transparent var(--share)); border-radius: 7px }
+#referrers { --bar: var(--arm64) }
+#paths { --bar: var(--openwrt) }
+#rankings > div > div > div { color: var(--muted); padding-inline: 8px; font-size: 12px }
+#rankings li > :first-child, #rankings > div > div > div span:first-child { text-align: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+#rankings li span:last-child { color: var(--muted) }
+@media(max-width: 810px) {
+  #rankings { grid-template-columns: 1fr; gap: 24px }
+  .traffic-summary > div { padding-left: 12px }
+}
+@media(max-width: 620px) {
+  .traffic-summary { grid-template-columns: 1fr 1fr; font-size: 13px; margin: 18px 0 }
+  .traffic-summary > div:nth-child(odd) { padding-left: 0; border: none }
+  #traffic-readout { font-size: 12px; gap: 4px 12px }
+  #traffic-readout time { width: 100% }
+  #traffic .section-head { gap: 6px 12px }
+  #traffic .section-head span { font-size: 12px }
+  #rankings li, #rankings > div > div > div { grid-template-columns: minmax(0,1fr) 46px 46px }
+  #traffic-range { font-size: 12px; padding: 5px 2px }
+}
